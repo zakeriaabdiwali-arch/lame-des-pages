@@ -423,7 +423,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 
         </div>
 
-<div class="carte"><h3>📊 Mes statistiques</h3><p>Découvre ton parcours de lecture.</p><button class="bouton" onclick="ouvrirPage('statistiques')">Voir mes statistiques</button></div><div class="carte" id="blocObjectifs"><h3>🎯 Mes objectifs</h3><p>Chaque page tournée est une victoire.</p><button class="bouton" onclick="editerObjectif()">＋ Nouvel objectif</button><p id="msgObjectifs" class="message" role="status"></p><div id="listeObjectifs"></div></div>
+<div class="carte"><h3>⏱ Mes sessions de lecture</h3><select id="sessionLivre" aria-label="Livre à lire"></select><p id="sessionTemps" style="font-size:2rem;text-align:center;color:var(--or)">00:00:00</p><button class="bouton" id="sessionStart" onclick="actionSession()">Démarrer</button><label for="sessionPage">Page atteinte</label><input id="sessionPage" type="number" min="0" step="1"><button class="bouton" id="sessionStop" onclick="finSession()">Terminer et enregistrer</button><button class="bouton bouton-secondaire" onclick="annulerSession()">Annuler la session</button><p id="sessionMsg" role="status"></p><div id="sessionBilan"></div><details><summary>Historique des sessions</summary><div id="sessionHistorique"></div></details></div><div class="carte"><h3>📊 Mes statistiques</h3><p>Découvre ton parcours de lecture.</p><button class="bouton" onclick="ouvrirPage('statistiques')">Voir mes statistiques</button></div><div class="carte" id="blocObjectifs"><h3>🎯 Mes objectifs</h3><p>Chaque page tournée est une victoire.</p><button class="bouton" onclick="editerObjectif()">＋ Nouvel objectif</button><p id="msgObjectifs" class="message" role="status"></p><div id="listeObjectifs"></div></div>
         <div class="carte">
 
             <h3>Ma lecture du moment</h3>
@@ -842,6 +842,7 @@ async function chargerBibliotheque() {
     afficherStats();
     afficherCollection();
     chargerObjectifs();
+    chargerSessions();
 
     const lecture = livres.find(
         l => l.statut === "en_cours"
@@ -1520,6 +1521,7 @@ function afficherSession(event, session) {
 
         nettoyerReglages();
         nettoyerObjectifs();
+        nettoyerSessions();
         collection = [];
         document.getElementById("contenuStats").replaceChildren();
         document.getElementById("anneeStats").replaceChildren();
@@ -1666,6 +1668,19 @@ function afficherStats(){
  pie(carte('Genres littéraires'),compte(lus,l=>l.categorie));bars(carte('Top 5 des auteurs'),compte(lus,l=>l.auteur).slice(0,5));const top=carte('Livres les mieux notés');if(!notes.length)top.append(el('p','Aucun livre noté.'));for(const l of [...notes].sort((a,b)=>b.note-a.note).slice(0,5)){const row=el('div');row.className='livre';if(l.couverture?.startsWith('https://')){const img=el('img');img.src=l.couverture;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';row.append(img);}row.append(el('p',l.titre+' — ★ '+l.note+'/5'));top.append(row);}
  const labels={a_lire:'À lire',en_cours:'En cours',termine:'Terminés',liste_envies:'Envies',abandonne:'Abandonnés'};pie(carte('Répartition de toute la bibliothèque'),compte(collection,l=>labels[l.statut]||l.statut));
 }
+
+let lectureSession=null, compteSession=null, sauvegardeSession=false, historiqueSessions=[];
+function cleSession(uid){return 'adp-session-'+uid;}
+function persisterSession(){if(!compteSession)return;try{if(lectureSession)localStorage.setItem(cleSession(compteSession),JSON.stringify(lectureSession));else localStorage.removeItem(cleSession(compteSession));}catch(e){J('sessionMsg').textContent='Stockage local indisponible : garde cette page ouverte.';}}
+function nettoyerSessions(){lectureSession=null;compteSession=null;historiqueSessions=[];J('sessionLivre').replaceChildren();J('sessionHistorique').replaceChildren();J('sessionBilan').replaceChildren();J('sessionPage').value='';J('sessionMsg').textContent='';afficherChrono();}
+function secondesSession(){return lectureSession?Math.max(0,Math.floor((lectureSession.ms+(lectureSession.depart?Math.max(0,Date.now()-lectureSession.depart):0))/1000)):0;}
+function afficherChrono(){const n=secondesSession();J('sessionTemps').textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':');J('sessionStart').textContent=lectureSession?(lectureSession.depart?'Pause':'Reprendre'):'Démarrer';J('sessionLivre').disabled=!!lectureSession||sauvegardeSession;J('sessionStart').disabled=sauvegardeSession;J('sessionStop').disabled=!lectureSession||sauvegardeSession;}
+setInterval(afficherChrono,500);
+function actionSession(){if(!utilisateur||verrouActif()||sauvegardeSession)return;if(!lectureSession){const l=collection.find(x=>x.id===J('sessionLivre').value);if(!l){J('sessionMsg').textContent='Choisis un livre.';return;}lectureSession={id:crypto.randomUUID(),livre:l.id,page:Number(l.page_actuelle)||0,ms:0,depart:Date.now()};J('sessionPage').value=lectureSession.page;}else if(lectureSession.depart){lectureSession.ms+=Math.max(0,Date.now()-lectureSession.depart);lectureSession.depart=null;}else lectureSession.depart=Date.now();persisterSession();afficherChrono();}
+function annulerSession(){if(!lectureSession||sauvegardeSession||!confirm('Annuler cette session sans enregistrer ?'))return;lectureSession=null;persisterSession();afficherChrono();}
+async function chargerSessions(){if(!utilisateur||verrouActif())return;const uid=utilisateur.id;if(compteSession!==uid){compteSession=uid;lectureSession=null;try{lectureSession=JSON.parse(localStorage.getItem(cleSession(uid))||'null');}catch{}if(lectureSession)J('sessionPage').value=lectureSession.page;}const sel=J('sessionLivre'),old=lectureSession?.livre||sel.value;sel.replaceChildren(new Option('Choisir un livre',''),...collection.map(l=>new Option(l.titre,l.id)));sel.value=old;afficherChrono();const {data,error}=await db.from('sessions_lecture').select('*').eq('user_id',uid).order('date_lecture',{ascending:false});if(utilisateur?.id!==uid||verrouActif())return;if(error){J('sessionMsg').textContent=error.message;return;}historiqueSessions=data||[];afficherHistoriqueSessions();}
+function afficherHistoriqueSessions(){const zone=J('sessionHistorique'),b=J('sessionBilan');zone.replaceChildren();b.replaceChildren();const jour=new Date().toLocaleDateString('sv-SE');const fmt=n=>Math.floor(n/60)+' h '+n%60+' min';for(const [titre,prefix] of [['Aujourd’hui',jour],['Ce mois',jour.slice(0,7)],['Cette année',jour.slice(0,4)]]){const rows=historiqueSessions.filter(r=>String(r.date_lecture).startsWith(prefix));const p=document.createElement('p');p.textContent=titre+' : '+fmt(rows.reduce((a,r)=>a+Number(r.duree_minutes||0),0))+' · '+rows.reduce((a,r)=>a+Number(r.pages_lues||0),0)+' pages';b.append(p);}const mins=historiqueSessions.reduce((a,r)=>a+Number(r.duree_minutes||0),0),pages=historiqueSessions.reduce((a,r)=>a+Number(r.pages_lues||0),0);const speed=document.createElement('p');speed.textContent='Vitesse moyenne : '+(mins?Math.round(pages*60/mins)+' pages/h':'—');b.append(speed);for(const r of historiqueSessions){const p=document.createElement('p');p.textContent=(collection.find(l=>l.id===r.livre_id)?.titre||'Livre supprimé')+' · '+r.date_lecture+' · '+fmt(Number(r.duree_minutes)||0)+' · '+r.pages_lues+' pages';zone.append(p);}}
+async function finSession(){if(!lectureSession||!utilisateur||verrouActif()||sauvegardeSession)return;const uid=utilisateur.id, a=lectureSession,l=collection.find(x=>x.id===a.livre),page=Number(J('sessionPage').value);if(!l||J('sessionPage').value===''||!Number.isInteger(page)||page<a.page||(l.nombre_pages&&page>l.nombre_pages)){J('sessionMsg').textContent='Indique une page valide, au moins égale à la page de départ.';return;}if(a.depart){a.ms+=Math.max(0,Date.now()-a.depart);a.depart=null;}persisterSession();sauvegardeSession=true;afficherChrono();try{const jour=new Date().toLocaleDateString('sv-SE');const r=await db.from('sessions_lecture').upsert({id:a.id,user_id:uid,livre_id:l.id,pages_lues:page-a.page,duree_minutes:Math.max(1,Math.round(a.ms/60000)),date_lecture:jour},{onConflict:'id'});if(r.error)throw r.error;if(utilisateur?.id!==uid||verrouActif())return;const d={page_actuelle:Math.max(page,Number(l.page_actuelle)||0)};if(l.statut!=='termine'){d.statut=l.nombre_pages&&d.page_actuelle>=l.nombre_pages?'termine':'en_cours';d.date_debut=l.date_debut||jour;if(d.statut==='termine')d.date_fin=jour;}const u=await db.from('livres').update(d).eq('id',l.id).eq('user_id',uid).select('id').single();if(u.error)throw Error('Session enregistrée, progression non actualisée : '+u.error.message+'. Réessaie.');if(utilisateur?.id!==uid)return;lectureSession=null;persisterSession();J('sessionMsg').textContent='✓ Session enregistrée.';await chargerBibliotheque();}catch(e){if(utilisateur?.id===uid)J('sessionMsg').textContent=e.message;}finally{sauvegardeSession=false;afficherChrono();}}
 </script>
 
 </body>
