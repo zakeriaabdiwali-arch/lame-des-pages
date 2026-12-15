@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#130d10">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
 <title>L'Âme des Pages</title>
 
@@ -308,6 +309,18 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 #champsRappels { min-inline-size: 0; width: 100%; max-width: 100%; margin: 0; }
 #heureRappels { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; margin: 0 0 14px; padding: 17px 12px; -webkit-appearance: none; appearance: none; }
 #heureRappels::-webkit-date-and-time-value { text-align: center; min-width: 0; }
+
+/* Plein écran iOS et zones de sécurité */
+html { background: #130d10; color-scheme: dark; min-height: 100%; overscroll-behavior-y: none; }
+body { min-height: 100vh; min-height: 100dvh; overscroll-behavior-y: none; }
+.connexion { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding: calc(24px + env(safe-area-inset-top)) 25px calc(24px + env(safe-area-inset-bottom)); }
+.connexion .logo { line-height: 1; }
+.connexion .slogan { margin-bottom: 20px; }
+.connexion h2 { margin: 12px 0 0; }
+.connexion > p:not(.slogan):not(.message) { margin: 14px 0 22px; }
+.connexion .message:empty { display: none; }
+.application { padding-top: calc(25px + env(safe-area-inset-top)); padding-bottom: calc(115px + env(safe-area-inset-bottom)); }
+
 </style>
 </head>
 
@@ -360,13 +373,6 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
         </button>
 
     </form>
-
-    <button
-        class="bouton bouton-secondaire"
-        onclick="inscription()"
-    >
-        Créer un compte
-    </button>
 
     <p id="messageConnexion" class="message"></p>
 
@@ -689,60 +695,6 @@ document.getElementById("formConnexion")
     }
 
 });
-
-
-// INSCRIPTION
-
-async function inscription() {
-    if (verrouActif()) { document.getElementById("messageConnexion").textContent = "Reconnecte-toi avec ton compte habituel."; return; }
-
-    const email =
-        document.getElementById("email").value.trim();
-
-    const password =
-        document.getElementById("password").value;
-
-    const message =
-        document.getElementById("messageConnexion");
-
-    if (!email || password.length < 8) {
-
-        message.textContent =
-            "Saisis ton adresse e-mail et un mot de passe de 8 caractères minimum.";
-
-        return;
-    }
-
-    message.textContent = "Création du compte...";
-
-    try {
-
-        const { data, error } = await db.auth.signUp({
-
-            email,
-            password,
-
-            options: {
-                data: {
-                    prenom: "Princesse"
-                }
-            }
-
-        });
-
-        if (error) throw error;
-
-        message.textContent = data.session
-            ? "Compte créé."
-            : "Vérifie tes e-mails pour confirmer ton compte.";
-
-    } catch (error) {
-
-        message.textContent = error.message;
-
-    }
-
-}
 
 
 // DECONNEXION
