@@ -644,17 +644,20 @@ document.getElementById("formConnexion")
         document.getElementById("btnConnexion");
 
     bouton.disabled = true;
+    connexionExplicite = true;
     message.textContent = "Connexion en cours...";
 
     try {
 
-        const { error } =
+        const { data, error } =
             await db.auth.signInWithPassword({
                 email,
                 password
             });
 
         if (error) throw error;
+        effacerVerrou();
+        afficherSession("SIGNED_IN", data.session);
 
         message.textContent = "";
 
@@ -665,6 +668,7 @@ document.getElementById("formConnexion")
 
     } finally {
 
+        connexionExplicite = false;
         bouton.disabled = false;
 
     }
@@ -675,6 +679,7 @@ document.getElementById("formConnexion")
 // INSCRIPTION
 
 async function inscription() {
+    if (verrouActif()) { document.getElementById("messageConnexion").textContent = "Reconnecte-toi avec ton compte habituel."; return; }
 
     const email =
         document.getElementById("email").value.trim();
@@ -730,6 +735,7 @@ async function inscription() {
 async function deconnexion() {
 
     const { error } = await db.auth.signOut();
+    if (!error) { effacerVerrou(); retirerLocal(CLE_ACTIVITE); }
 
     if (error) {
 
@@ -841,56 +847,7 @@ async function chargerBibliotheque() {
 
 // GESTION DE LA SESSION
 
-db.auth.onAuthStateChange((event, session) => {
 
-    utilisateur = session?.user || null;
-
-    document.getElementById("connexion").hidden =
-        Boolean(utilisateur);
-
-    document.getElementById("application").hidden =
-        !utilisateur;
-
-    if (utilisateur) {
-
-        document.getElementById("emailProfil")
-            .textContent = utilisateur.email;
-
-        document.getElementById("password").value = "";
-
-        ouvrirPage("accueil");
-
-        setTimeout(chargerBibliotheque, 0);
-
-    } else {
-
-        collection = [];
-        notesJournal = [];
-        resetJournal();
-        document.getElementById("journalListe").replaceChildren();
-        document.getElementById("ficheLivre").close();
-        arreterScanner();
-        document.getElementById("emailProfil")
-            .textContent = "";
-
-        document.getElementById("listeLivres")
-            .replaceChildren();
-
-        document.getElementById("lectureActuelle")
-            .textContent = "Aucune lecture en cours.";
-
-        [
-            "totalLivres",
-            "totalEnCours",
-            "totalTermines",
-            "totalFavoris"
-        ].forEach(id => {
-            document.getElementById(id).textContent = "0";
-        });
-
-    }
-
-});
 // ========================================
 // SCANNER ET RECHERCHE DE LIVRES
 // ========================================
@@ -1475,6 +1432,128 @@ async function recommander(){
  for(const {livre:l,raison} of results.slice(0,20)){const c=document.createElement('article');c.className='carte';const row=document.createElement('div');row.className='livre';if(l.couverture?.startsWith('https://')){const img=document.createElement('img');img.src=l.couverture;img.alt='Couverture';img.loading='lazy';img.referrerPolicy='no-referrer';row.append(img);}const text=document.createElement('div');const h=document.createElement('h3');h.textContent=l.titre;const p=document.createElement('p');p.textContent=l.auteur||'Auteur inconnu';text.append(h,p);row.append(text);c.append(row);const why=document.createElement('p');why.textContent=raison;c.append(why);if(l.resume){const p=document.createElement('p');p.textContent=l.resume.slice(0,350);c.append(p);}const btn=document.createElement('button');btn.className='bouton';btn.textContent='♡ Ajouter à ma liste d’envies';btn.onclick=async()=>{if(utilisateur?.id!==uid)return;btn.disabled=true;const {error}=await db.from('livres').insert({...l,user_id:uid,statut:'liste_envies',page_actuelle:0,favori:false});if(error){btn.disabled=false;msg.textContent=error.code==='23505'?'Livre déjà enregistré.':error.message;}else{btn.textContent='✓ Ajouté';await chargerBibliotheque();}};c.append(btn);zone.append(c);}
 }
 
+
+// VERROUILLAGE AUTOMATIQUE — 5 minutes hors application
+const DELAI_VERROU = 5 * 60 * 1000;
+const CLE_ABSENCE = 'ldp:absence:v1';
+const CLE_ACTIVITE = 'ldp:activite:v1';
+const CLE_VERROU = 'ldp:verrou:v1';
+let connexionExplicite = false;
+let verrouMemoire = false, absenceMemoire = 0, deconnexionEnCours = false;
+function lireLocal(cle) { try { return localStorage.getItem(cle); } catch { return null; } }
+function ecrireLocal(cle, valeur) { try { localStorage.setItem(cle, String(valeur)); } catch {} }
+function retirerLocal(cle) { try { localStorage.removeItem(cle); } catch {} }
+function verrouActif() { return verrouMemoire || lireLocal(CLE_VERROU) === '1'; }
+function effacerVerrou() { verrouMemoire = false; absenceMemoire = 0; retirerLocal(CLE_VERROU); retirerLocal(CLE_ABSENCE); ecrireLocal(CLE_ACTIVITE, Date.now()); }
+function delaiDepasse(initial = false) {
+    const debut = absenceMemoire || Number(lireLocal(CLE_ABSENCE)) || (initial ? Number(lireLocal(CLE_ACTIVITE)) : 0);
+    return !!debut && (Date.now() - debut >= DELAI_VERROU || Date.now() < debut);
+}
+function masquerPrive() {
+    document.getElementById('application').hidden = true;
+    document.getElementById('ficheLivre').close();
+}
+function verrouiller() {
+    verrouMemoire = true; ecrireLocal(CLE_VERROU, '1');
+    masquerPrive();
+    afficherSession('SIGNED_OUT', null);
+    document.getElementById('messageConnexion').textContent = 'Application verrouillée. Reconnecte-toi pour protéger ton espace personnel.';
+    if (deconnexionEnCours) return;
+    deconnexionEnCours = true;
+    const bouton = document.getElementById('btnConnexion'); bouton.disabled = true;
+    // Hors du callback Supabase : évite un blocage de son verrou interne.
+    setTimeout(async () => {
+        try { await db.auth.signOut({scope:'local'}); }
+        catch (e) { console.warn('Déconnexion différée', e); }
+        finally { deconnexionEnCours = false; bouton.disabled = false; }
+    }, 0);
+}
+function noterAbsence() {
+    if (!utilisateur || verrouActif()) return;
+    if (!absenceMemoire) absenceMemoire = Number(lireLocal(CLE_ABSENCE)) || Date.now();
+    ecrireLocal(CLE_ABSENCE, absenceMemoire);
+    masquerPrive(); arreterScanner();
+}
+function retourApplication() {
+    if (document.hidden || !utilisateur) return;
+    if (verrouActif() || (utilisateur && delaiDepasse())) { verrouiller(); return; }
+    absenceMemoire = 0; retirerLocal(CLE_ABSENCE);
+    if (utilisateur) { ecrireLocal(CLE_ACTIVITE, Date.now()); document.getElementById('application').hidden = false; }
+}
+document.addEventListener('visibilitychange', () => document.hidden ? noterAbsence() : retourApplication());
+window.addEventListener('pagehide', noterAbsence);
+window.addEventListener('pageshow', retourApplication);
+setInterval(() => { if (utilisateur && !document.hidden && !verrouActif()) ecrireLocal(CLE_ACTIVITE, Date.now()); }, 15000);
+
+function afficherSession(event, session) {
+
+    utilisateur = session?.user || null;
+
+    document.getElementById("connexion").hidden =
+        Boolean(utilisateur);
+
+    document.getElementById("application").hidden =
+        !utilisateur;
+
+    if (utilisateur) {
+
+        document.getElementById("emailProfil")
+            .textContent = utilisateur.email;
+
+        document.getElementById("password").value = "";
+
+        ouvrirPage("accueil");
+
+        setTimeout(chargerBibliotheque, 0);
+
+    } else {
+
+        collection = [];
+        livreEdite = null; compteEdition = null;
+        document.getElementById("formLivre").reset();
+        document.getElementById("journalLivre").replaceChildren();
+        document.getElementById("listeDecouverte").replaceChildren();
+        document.getElementById("resultatsLivres").replaceChildren();
+        generationDecouverte++;
+        notesJournal = [];
+        resetJournal();
+        document.getElementById("journalListe").replaceChildren();
+        document.getElementById("ficheLivre").close();
+        arreterScanner();
+        document.getElementById("emailProfil")
+            .textContent = "";
+
+        document.getElementById("listeLivres")
+            .replaceChildren();
+
+        document.getElementById("lectureActuelle")
+            .textContent = "Aucune lecture en cours.";
+
+        [
+            "totalLivres",
+            "totalEnCours",
+            "totalTermines",
+            "totalFavoris"
+        ].forEach(id => {
+            document.getElementById(id).textContent = "0";
+        });
+
+    }
+
+}
+// Ne jamais afficher une session restaurée dont le délai est expiré.
+db.auth.onAuthStateChange((event, session) => {
+    if (connexionExplicite && session) return;
+    if (session && (verrouActif() || delaiDepasse(event === 'INITIAL_SESSION'))) {
+        masquerPrive(); setTimeout(verrouiller, 0); return;
+    }
+    if (session && utilisateur?.id === session.user.id) return;
+    afficherSession(event, session);
+    if (session) {
+        if (document.hidden) noterAbsence();
+        else retourApplication();
+    }
+});
 </script>
 
 </body>
