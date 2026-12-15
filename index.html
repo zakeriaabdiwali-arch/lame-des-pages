@@ -379,6 +379,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 
     <!-- ACCUEIL -->
 
+    <section id="page-statistiques" hidden><button class="bouton" onclick="ouvrirPage('accueil')">← Accueil</button><h2>Mes statistiques</h2><div class="carte"><label for="anneeStats">Période</label><select id="anneeStats" onchange="afficherStats()"></select></div><div id="contenuStats"></div></section>
     <section id="page-accueil">
 
         <div class="bienvenue">
@@ -422,7 +423,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 
         </div>
 
-<div class="carte" id="blocObjectifs"><h3>🎯 Mes objectifs</h3><p>Chaque page tournée est une victoire.</p><button class="bouton" onclick="editerObjectif()">＋ Nouvel objectif</button><p id="msgObjectifs" class="message" role="status"></p><div id="listeObjectifs"></div></div>
+<div class="carte"><h3>📊 Mes statistiques</h3><p>Découvre ton parcours de lecture.</p><button class="bouton" onclick="ouvrirPage('statistiques')">Voir mes statistiques</button></div><div class="carte" id="blocObjectifs"><h3>🎯 Mes objectifs</h3><p>Chaque page tournée est une victoire.</p><button class="bouton" onclick="editerObjectif()">＋ Nouvel objectif</button><p id="msgObjectifs" class="message" role="status"></p><div id="listeObjectifs"></div></div>
         <div class="carte">
 
             <h3>Ma lecture du moment</h3>
@@ -781,6 +782,7 @@ function ouvrirPage(page) {
     });
 
     window.scrollTo(0, 0);
+    if(page === "statistiques") afficherStats();
     if(page === "journal") chargerJournal();
     if(page === "decouvrir") recommander();
 
@@ -837,6 +839,7 @@ async function chargerBibliotheque() {
         ).length;
 
     collection = livres;
+    afficherStats();
     afficherCollection();
     chargerObjectifs();
 
@@ -1518,6 +1521,8 @@ function afficherSession(event, session) {
         nettoyerReglages();
         nettoyerObjectifs();
         collection = [];
+        document.getElementById("contenuStats").replaceChildren();
+        document.getElementById("anneeStats").replaceChildren();
         livreEdite = null; compteEdition = null;
         document.getElementById("formLivre").reset();
         document.getElementById("journalLivre").replaceChildren();
@@ -1641,6 +1646,26 @@ db.auth.onAuthStateChange((event, session) => {
         else retourApplication();
     }
 });
+
+function afficherStats(){
+ const zone=document.getElementById('contenuStats'), sel=document.getElementById('anneeStats');
+ zone.replaceChildren(); if(!utilisateur)return;
+ const finis=collection.filter(l=>l.statut==='termine'), an=String(new Date().getFullYear()), ancien=sel.value;
+ const annees=[...new Set([an,...finis.map(l=>l.date_fin?.slice(0,4)).filter(x=>/^\d{4}$/.test(x||''))])].sort().reverse();
+ sel.replaceChildren(new Option('Toutes les années','tout'),...annees.map(a=>new Option(a,a))); sel.value=ancien==='tout'||annees.includes(ancien)?ancien:an;
+ const lus=finis.filter(l=>sel.value==='tout'||l.date_fin?.startsWith(sel.value+'-'));
+ const el=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e;};
+ const carte=t=>{const c=el('div');c.className='carte';c.append(el('h3',t));zone.append(c);return c;};
+ const compte=(arr,fn)=>{const m=new Map();for(const l of arr){const k=fn(l)||'Non renseigné';m.set(k,(m.get(k)||0)+1);}return [...m].sort((a,b)=>b[1]-a[1]);};
+ const bars=(c,rows)=>{if(!rows.length){c.append(el('p','Aucune donnée pour cette période.'));return;}const max=Math.max(1,...rows.map(r=>r[1]));for(const [label,n] of rows){c.append(el('p',label+' — '+n));const b=el('progress');b.max=max;b.value=n;b.style.width='100%';c.append(b);}};
+ const pie=(c,rows)=>{const total=rows.reduce((a,r)=>a+r[1],0);if(!total){c.append(el('p','Aucune donnée.'));return;}const colors=['#d8b77d','#a74764','#f5e9d8','#795b85','#8a9b80','#b77b52'];let start=0;const parts=[];rows.forEach(([label,n],i)=>{const end=start+n/total*100;const color=colors[i%colors.length];parts.push(`${color} ${start}% ${end}%`);start=end;const p=el('p',label+' — '+n+' ('+Math.round(n/total*100)+' %)');p.style.borderLeft='5px solid '+color;p.style.paddingLeft='8px';c.append(p);});const d=el('div');d.style.cssText='width:150px;height:150px;border-radius:50%;margin:16px auto;background:conic-gradient('+parts.join(',')+')';d.setAttribute('aria-hidden','true');c.insertBefore(d,c.children[1]);};
+ const notes=lus.filter(l=>l.note!=null&&Number(l.note)>0);const c=carte('✨ Ton bilan');c.append(el('p',lus.length+' livres terminés'),el('p',lus.reduce((a,l)=>a+(Number(l.nombre_pages)||0),0).toLocaleString('fr-CH')+' pages des livres terminés'),el('p',notes.length?'★ Note moyenne : '+(notes.reduce((a,l)=>a+Number(l.note),0)/notes.length).toFixed(1)+'/5':'Aucune note attribuée'));if(finis.some(l=>!l.date_fin))c.append(el('p','Les livres sans date de fin sont inclus uniquement dans le bilan toutes années.'));
+ const mois=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];const rows=mois.map((m,i)=>[m,lus.filter(l=>Number(l.date_fin?.slice(5,7))===i+1).length]);bars(carte(sel.value==='tout'?'Lectures par mois (toutes années)':'Lectures par mois'),rows);const best=[...rows].sort((a,b)=>b[1]-a[1])[0];carte('🏆 Mois le plus productif').append(el('p',best[1]?best[0]+' — '+best[1]+' livres':'Pas encore de lecture datée.'));
+ const years=annees.slice().reverse().map(a=>[a,finis.filter(l=>l.date_fin?.startsWith(a+'-')).length]);bars(carte('Lectures par année'),years);
+ const courbe=carte('Évolution cumulée des lectures');const vals=rows.map((r,i)=>rows.slice(0,i+1).reduce((a,x)=>a+x[1],0));const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 330 130');svg.setAttribute('width','100%');svg.setAttribute('role','img');svg.setAttribute('aria-label','Lectures cumulées de janvier à décembre : '+vals.join(', '));const line=document.createElementNS(svg.namespaceURI,'polyline');line.setAttribute('points',vals.map((v,i)=>`${15+i*27},${105-v/Math.max(1,...vals)*90}`).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#d8b77d');line.setAttribute('stroke-width','3');svg.append(line);courbe.append(svg,el('p','Janvier → Décembre : '+vals[11]+' livres datés'));
+ pie(carte('Genres littéraires'),compte(lus,l=>l.categorie));bars(carte('Top 5 des auteurs'),compte(lus,l=>l.auteur).slice(0,5));const top=carte('Livres les mieux notés');if(!notes.length)top.append(el('p','Aucun livre noté.'));for(const l of [...notes].sort((a,b)=>b.note-a.note).slice(0,5)){const row=el('div');row.className='livre';if(l.couverture?.startsWith('https://')){const img=el('img');img.src=l.couverture;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';row.append(img);}row.append(el('p',l.titre+' — ★ '+l.note+'/5'));top.append(row);}
+ const labels={a_lire:'À lire',en_cours:'En cours',termine:'Terminés',liste_envies:'Envies',abandonne:'Abandonnés'};pie(carte('Répartition de toute la bibliothèque'),compte(collection,l=>labels[l.statut]||l.statut));
+}
 </script>
 
 </body>
