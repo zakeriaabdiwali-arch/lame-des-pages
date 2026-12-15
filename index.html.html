@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#130d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<title>L'Âme des Pages</title>
+
+<link rel="manifest" href="./manifest.json">
+
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
+<style>
+
+:root {
+    --fond: #130d10;
+    --carte: #211418;
+    --bordeaux: #641e35;
+    --or: #d8b77d;
+    --creme: #f5e9d8;
+    --secondaire: #b5a29c;
+    --bordure: #50303b;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100dvh;
+    background: radial-gradient(
+        ellipse at top,
+        #32151f,
+        var(--fond) 60%
+    );
+    color: var(--creme);
+    font-family: 'Montserrat', sans-serif;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+h1, h2, h3 {
+    font-family: 'Cormorant Garamond', serif;
+    color: var(--or);
+}
+
+h1 {
+    font-size: 48px;
+    font-weight: 500;
+    margin: 15px 0;
+}
+
+h2 {
+    font-size: 32px;
+}
+
+p {
+    line-height: 1.7;
+}
+
+button, input {
+    font-family: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+.connexion {
+    max-width: 430px;
+    margin: auto;
+    padding: 65px 25px 35px;
+    text-align: center;
+}
+
+.logo {
+    font-size: 65px;
+    color: var(--or);
+}
+
+.slogan {
+    color: var(--secondaire);
+    font-size: 13px;
+    margin-bottom: 40px;
+}
+
+input {
+    width: 100%;
+    padding: 17px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--bordure);
+    background: var(--carte);
+    color: var(--creme);
+    font-size: 16px;
+}
+
+input:focus {
+    outline: 1px solid var(--or);
+}
+
+.bouton {
+    width: 100%;
+    padding: 17px;
+    border-radius: 12px;
+    border: 1px solid #91445b;
+    background: linear-gradient(
+        135deg,
+        #812740,
+        #451225
+    );
+    color: var(--creme);
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 10px;
+}
+
+.bouton-secondaire {
+    background: transparent;
+    border: 1px solid var(--bordure);
+    color: var(--or);
+}
+
+.message {
+    font-size: 13px;
+    color: var(--or);
+    white-space: pre-wrap;
+}
+
+.application {
+    max-width: 600px;
+    margin: auto;
+    padding: 25px 20px 115px;
+}
+
+.entete {
+    text-align: center;
+    border-bottom: 1px solid var(--bordure);
+    padding-bottom: 15px;
+}
+
+.entete h2 {
+    margin: 0;
+}
+
+.bienvenue {
+    margin-top: 30px;
+}
+
+.bienvenue h2 {
+    margin-bottom: 5px;
+}
+
+.bienvenue p {
+    font-size: 13px;
+    color: var(--secondaire);
+}
+
+.statistiques {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 25px 0;
+}
+
+.stat {
+    background: linear-gradient(
+        145deg,
+        #321820,
+        #1c1216
+    );
+    border: 1px solid var(--bordure);
+    border-radius: 16px;
+    padding: 22px 10px;
+    text-align: center;
+}
+
+.stat-icone {
+    font-size: 24px;
+}
+
+.stat-nombre {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 38px;
+    color: var(--or);
+    margin: 5px 0;
+}
+
+.stat-label {
+    font-size: 12px;
+    color: var(--secondaire);
+}
+
+.carte {
+    background: var(--carte);
+    border: 1px solid var(--bordure);
+    border-radius: 18px;
+    padding: 20px;
+    margin-top: 20px;
+}
+
+.carte h3 {
+    font-size: 25px;
+    margin-top: 0;
+}
+
+.citation {
+    text-align: center;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 23px;
+    color: var(--or);
+    font-style: italic;
+}
+
+.navigation {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 600px;
+    background: #180f13;
+    border-top: 1px solid var(--bordure);
+    display: flex;
+    justify-content: space-around;
+    padding: 12px 5px;
+    padding-bottom: calc(
+        12px + env(safe-area-inset-bottom)
+    );
+}
+
+.navigation button {
+    background: transparent;
+    border: none;
+    color: var(--secondaire);
+    font-size: 10px;
+    padding: 5px;
+}
+
+.navigation button span {
+    display: block;
+    font-size: 22px;
+    margin-bottom: 5px;
+}
+
+.navigation button.actif {
+    color: var(--or);
+}
+
+.navigation .scanner {
+    background: var(--bordeaux);
+    border-radius: 50%;
+    width: 48px;
+    height: 48px;
+    color: white;
+    font-size: 27px;
+}
+
+.livre {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.livre img {
+    width: 75px;
+    height: 110px;
+    object-fit: cover;
+    border-radius: 6px;
+}
+
+.livre h3 {
+    margin: 0;
+    font-size: 22px;
+}
+
+.livre p {
+    font-size: 12px;
+    color: var(--secondaire);
+}
+
+.vide {
+    text-align: center;
+    color: var(--secondaire);
+    padding: 25px 10px;
+    font-size: 13px;
+}
+
+select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--creme);border:1px solid var(--bordure);border-radius:10px;font:inherit;margin-bottom:12px} .collection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}.tuile{background:var(--carte);border:1px solid var(--bordure);border-radius:14px;padding:12px;color:var(--creme);text-align:left;min-width:0;overflow-wrap:anywhere}.tuile img,.sans-couverture{width:100%;height:190px;object-fit:contain;background:#180f13;border-radius:8px}.sans-couverture{display:grid;place-items:center;font-size:42px;color:var(--or)}.tuile h3{font-size:21px;margin:8px 0}.tuile p{font-size:12px;margin:5px 0}progress{width:100%;accent-color:var(--or)}dialog{width:min(94%,480px);max-height:88dvh;overflow:auto;background:var(--carte);color:var(--creme);border:1px solid var(--or);border-radius:18px;padding:20px}dialog::backdrop{background:#000b}dialog label{display:block;font-size:13px;margin:8px 0}dialog input[type=checkbox]{width:auto;margin:0 8px 0 0}.navigation{z-index:5}
+</style>
+</head>
+
+<body>
+
+<!-- CONNEXION -->
+
+<section id="connexion" class="connexion">
+
+    <div class="logo">❦</div>
+
+    <h1>L'Âme<br>des Pages</h1>
+
+    <p class="slogan">
+        Chaque page révèle une nouvelle
+        partie de toi.
+    </p>
+
+    <h2>Bienvenue</h2>
+
+    <p>
+        Retrouve tes livres, tes lectures
+        et de nouvelles découvertes.
+    </p>
+
+    <form id="formConnexion">
+
+        <input
+            id="email"
+            type="email"
+            placeholder="Adresse e-mail"
+            autocomplete="email"
+            required
+        >
+
+        <input
+            id="password"
+            type="password"
+            placeholder="Mot de passe"
+            autocomplete="current-password"
+            required
+        >
+
+        <button
+            id="btnConnexion"
+            class="bouton"
+            type="submit"
+        >
+            Se connecter
+        </button>
+
+    </form>
+
+    <button
+        class="bouton bouton-secondaire"
+        onclick="inscription()"
+    >
+        Créer un compte
+    </button>
+
+    <p id="messageConnexion" class="message"></p>
+
+</section>
+
+
+<!-- APPLICATION -->
+
+<main id="application" class="application" hidden>
+
+    <header class="entete">
+        <h2>❦ L'Âme des Pages</h2>
+    </header>
+
+    <p id="messageApp" class="message"></p>
+
+    <!-- ACCUEIL -->
+
+    <section id="page-accueil">
+
+        <div class="bienvenue">
+
+            <h2 id="bonjour">
+                Bonjour, Princesse ♡
+            </h2>
+
+            <p>
+                Chaque livre est une porte vers
+                une nouvelle partie de toi.
+            </p>
+
+        </div>
+
+        <div class="statistiques">
+
+            <div class="stat">
+                <div class="stat-icone">📚</div>
+                <div class="stat-nombre" id="totalLivres">0</div>
+                <div class="stat-label">Mes livres</div>
+            </div>
+
+            <div class="stat">
+                <div class="stat-icone">📖</div>
+                <div class="stat-nombre" id="totalEnCours">0</div>
+                <div class="stat-label">En cours</div>
+            </div>
+
+            <div class="stat">
+                <div class="stat-icone">✓</div>
+                <div class="stat-nombre" id="totalTermines">0</div>
+                <div class="stat-label">Terminés</div>
+            </div>
+
+            <div class="stat">
+                <div class="stat-icone">♡</div>
+                <div class="stat-nombre" id="totalFavoris">0</div>
+                <div class="stat-label">Favoris</div>
+            </div>
+
+        </div>
+
+        <div class="carte">
+
+            <h3>Ma lecture du moment</h3>
+
+            <div id="lectureActuelle" class="vide">
+                Aucune lecture en cours.
+            </div>
+
+        </div>
+
+        <div class="carte">
+
+            <p class="citation">
+                « Chaque livre ouvre une fenêtre
+                sur un nouvel univers. »
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <!-- BIBLIOTHEQUE -->
+
+    <section id="page-bibliotheque" hidden>
+
+        <h2>Ma bibliothèque</h2>
+
+        <input id="filtreTexte" placeholder="Rechercher dans ma collection" oninput="afficherCollection()">
+<select id="filtreStatut" onchange="afficherCollection()"><option value="">Tous mes livres</option><option value="a_lire">À lire</option><option value="en_cours">En cours</option><option value="termine">Terminés</option><option value="favori">Favoris</option><option value="liste_envies">Liste d’envies</option><option value="abandonne">Abandonnés</option></select>
+<button class="bouton bouton-secondaire" onclick="editerLivre()">＋ Ajouter manuellement</button>
+<div id="listeLivres" class="collection">
+            Ta bibliothèque est encore vide.
+        </div>
+
+    </section>
+
+
+    <!-- SCANNER -->
+
+<section id="page-scanner" hidden>
+
+    <h2>Ajouter un livre</h2>
+
+    <div class="carte">
+
+        <h3>Scanner un ISBN</h3>
+
+        <p>Place le code-barres du livre devant la caméra.</p>
+
+        <button class="bouton" onclick="demarrerScanner()">
+            📷 Ouvrir la caméra
+        </button>
+
+        <video
+            id="cameraScanner"
+            style="width:100%; border-radius:15px; margin-top:15px;"
+            playsinline
+            muted
+            hidden
+        ></video>
+
+        <button
+            id="btnArreterScanner"
+            class="bouton bouton-secondaire"
+            onclick="arreterScanner()"
+            hidden
+        >
+            Fermer la caméra
+        </button>
+
+    </div>
+
+    <div class="carte">
+
+        <h3>Rechercher un livre</h3>
+
+        <input
+            id="rechercheLivre"
+            placeholder="Titre, auteur ou ISBN"
+        >
+
+        <button class="bouton" onclick="rechercherLivres()">
+            Rechercher
+        </button>
+
+    </div>
+
+    <p id="messageScanner" class="message"></p>
+
+    <div id="resultatsLivres"></div><button class="bouton bouton-secondaire" onclick="editerLivre(null, true)">＋ Ajouter un livre manuellement</button>
+
+</section>
+
+    
+
+
+    <!-- DECOUVRIR -->
+
+    <section id="page-decouvrir" hidden>
+
+        <h2>Découvrir</h2>
+
+        <div class="carte">
+            <h3>Tes prochaines lectures</h3>
+            <p>
+                Tes recommandations personnalisées
+                apparaîtront ici.
+            </p>
+        </div>
+
+    </section>
+
+
+    <!-- PROFIL -->
+
+    <section id="page-profil" hidden>
+
+        <h2>Mon profil</h2>
+
+        <div class="carte">
+
+            <h3>Mon compte</h3>
+
+            <p id="emailProfil"></p>
+
+            <button
+                class="bouton"
+                onclick="deconnexion()"
+            >
+                Se déconnecter
+            </button>
+
+        </div>
+
+    </section>
+
+
+    <!-- NAVIGATION -->
+
+    <nav class="navigation">
+
+        <button
+            data-page="accueil"
+            class="actif"
+            onclick="ouvrirPage('accueil')"
+        >
+            <span>⌂</span>
+            Accueil
+        </button>
+
+        <button
+            data-page="bibliotheque"
+            onclick="ouvrirPage('bibliotheque')"
+        >
+            <span>▤</span>
+            Bibliothèque
+        </button>
+
+        <button
+            class="scanner"
+            data-page="scanner"
+            aria-label="Scanner un livre"
+            onclick="ouvrirPage('scanner')"
+        >
+            +
+        </button>
+
+        <button
+            data-page="decouvrir"
+            onclick="ouvrirPage('decouvrir')"
+        >
+            <span>✧</span>
+            Découvrir
+        </button>
+
+        <button
+            data-page="profil"
+            onclick="ouvrirPage('profil')"
+        >
+            <span>♙</span>
+            Profil
+        </button>
+
+    </nav>
+
+</main>
+<dialog id="ficheLivre"><form id="formLivre"><h2 id="titreFiche">Mon livre</h2>
+<label>Titre<input name="titre" required></label><label>Auteur<input name="auteur"></label><label>ISBN<input name="isbn"></label><label>Couverture (adresse HTTPS)<input name="couverture" type="url"></label><label>Catégorie<input name="categorie"></label><label>Résumé<textarea name="resume" rows="4"></textarea></label><label>Statut<select name="statut"><option value="a_lire">À lire</option><option value="en_cours">En cours</option><option value="termine">Terminé</option><option value="liste_envies">Liste d’envies</option><option value="abandonne">Abandonné</option></select></label><label>Nombre de pages<input name="nombre_pages" type="number" min="1" max="2147483647"></label><label>Page actuelle<input name="page_actuelle" type="number" min="0" max="2147483647" value="0" required></label><label>Note<select name="note"><option value="">Non évalué</option><option value="1">★</option><option value="2">★★</option><option value="3">★★★</option><option value="4">★★★★</option><option value="5">★★★★★</option></select></label><label><input name="favori" type="checkbox">Favori</label><p id="erreurFiche" class="message" role="status"></p><button class="bouton" type="submit">Enregistrer</button><button id="supprimerFiche" class="bouton bouton-secondaire" type="button" onclick="supprimerLivre()">Supprimer le livre</button><button class="bouton bouton-secondaire" type="button" onclick="document.getElementById('ficheLivre').close()">Fermer</button></form></dialog>
+
+
+<script>
+
+// CONFIGURATION SUPABASE
+
+const SUPABASE_URL =
+    "https://kxnwtuotpxplbsuhezdr.supabase.co";
+
+const SUPABASE_KEY =
+    "sb_publishable_NtJQ99YGvb-57siKXyOKKg_nMScmKgo";
+
+const db = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+let utilisateur = null;
+let collection = [];
+let livreEdite = null;
+let compteEdition = null;
+
+
+// CONNEXION
+
+document.getElementById("formConnexion")
+.addEventListener("submit", async function(e) {
+
+    e.preventDefault();
+
+    const email =
+        document.getElementById("email").value.trim();
+
+    const password =
+        document.getElementById("password").value;
+
+    const message =
+        document.getElementById("messageConnexion");
+
+    const bouton =
+        document.getElementById("btnConnexion");
+
+    bouton.disabled = true;
+    message.textContent = "Connexion en cours...";
+
+    try {
+
+        const { error } =
+            await db.auth.signInWithPassword({
+                email,
+                password
+            });
+
+        if (error) throw error;
+
+        message.textContent = "";
+
+    } catch (error) {
+
+        message.textContent =
+            "Connexion impossible : " + error.message;
+
+    } finally {
+
+        bouton.disabled = false;
+
+    }
+
+});
+
+
+// INSCRIPTION
+
+async function inscription() {
+
+    const email =
+        document.getElementById("email").value.trim();
+
+    const password =
+        document.getElementById("password").value;
+
+    const message =
+        document.getElementById("messageConnexion");
+
+    if (!email || password.length < 8) {
+
+        message.textContent =
+            "Saisis ton adresse e-mail et un mot de passe de 8 caractères minimum.";
+
+        return;
+    }
+
+    message.textContent = "Création du compte...";
+
+    try {
+
+        const { data, error } = await db.auth.signUp({
+
+            email,
+            password,
+
+            options: {
+                data: {
+                    prenom: "Princesse"
+                }
+            }
+
+        });
+
+        if (error) throw error;
+
+        message.textContent = data.session
+            ? "Compte créé."
+            : "Vérifie tes e-mails pour confirmer ton compte.";
+
+    } catch (error) {
+
+        message.textContent = error.message;
+
+    }
+
+}
+
+
+// DECONNEXION
+
+async function deconnexion() {
+
+    const { error } = await db.auth.signOut();
+
+    if (error) {
+
+        document.getElementById("messageApp")
+            .textContent = error.message;
+
+    }
+
+}
+
+
+// AFFICHAGE DES PAGES
+
+function ouvrirPage(page) {
+
+    document.querySelectorAll(
+        '[id^="page-"]'
+    ).forEach(element => {
+
+        element.hidden = true;
+
+    });
+
+    document.getElementById(
+        "page-" + page
+    ).hidden = false;
+
+    document.querySelectorAll(
+        ".navigation button"
+    ).forEach(bouton => {
+
+        bouton.classList.toggle(
+            "actif",
+            bouton.dataset.page === page
+        );
+
+    });
+
+    window.scrollTo(0, 0);
+
+}
+
+
+// CHARGEMENT DE LA BIBLIOTHEQUE
+
+async function chargerBibliotheque() {
+
+    if (!utilisateur) return;
+
+    const message =
+        document.getElementById("messageApp");
+
+    message.textContent = "";
+
+    const compte = utilisateur.id;
+    const { data, error } = await db
+        .from("livres")
+        .select("*")
+        .eq("user_id", utilisateur.id)
+        .order("created_at", { ascending: false });
+
+    if (error) {
+
+        message.textContent =
+            "Erreur bibliothèque : " + error.message;
+
+        return;
+
+    }
+
+    if (utilisateur?.id !== compte) return;
+
+    const livres = data || [];
+
+    document.getElementById("totalLivres")
+        .textContent = livres.length;
+
+    document.getElementById("totalEnCours")
+        .textContent = livres.filter(
+            l => l.statut === "en_cours"
+        ).length;
+
+    document.getElementById("totalTermines")
+        .textContent = livres.filter(
+            l => l.statut === "termine"
+        ).length;
+
+    document.getElementById("totalFavoris")
+        .textContent = livres.filter(
+            l => l.favori
+        ).length;
+
+    collection = livres;
+    afficherCollection();
+
+    const lecture = livres.find(
+        l => l.statut === "en_cours"
+    );
+
+    document.getElementById("lectureActuelle")
+        .textContent = lecture
+            ? lecture.titre + " — " + (lecture.auteur || "")
+            : "Aucune lecture en cours.";
+
+}
+
+
+// GESTION DE LA SESSION
+
+db.auth.onAuthStateChange((event, session) => {
+
+    utilisateur = session?.user || null;
+
+    document.getElementById("connexion").hidden =
+        Boolean(utilisateur);
+
+    document.getElementById("application").hidden =
+        !utilisateur;
+
+    if (utilisateur) {
+
+        document.getElementById("emailProfil")
+            .textContent = utilisateur.email;
+
+        document.getElementById("password").value = "";
+
+        ouvrirPage("accueil");
+
+        setTimeout(chargerBibliotheque, 0);
+
+    } else {
+
+        collection = [];
+        document.getElementById("ficheLivre").close();
+        arreterScanner();
+        document.getElementById("emailProfil")
+            .textContent = "";
+
+        document.getElementById("listeLivres")
+            .replaceChildren();
+
+        document.getElementById("lectureActuelle")
+            .textContent = "Aucune lecture en cours.";
+
+        [
+            "totalLivres",
+            "totalEnCours",
+            "totalTermines",
+            "totalFavoris"
+        ].forEach(id => {
+            document.getElementById(id).textContent = "0";
+        });
+
+    }
+
+});
+// ========================================
+// SCANNER ET RECHERCHE DE LIVRES
+// ========================================
+
+let controleScanner = null;
+let scannerActif = false;
+let generationScanner = 0;
+
+
+// DEMARRER LA CAMERA
+
+async function demarrerScanner() {
+
+    const video = document.getElementById("cameraScanner");
+    const message = document.getElementById("messageScanner");
+
+    if (scannerActif) return;
+
+    const generation = ++generationScanner;
+
+    try {
+
+        if (!window.ZXingBrowser) {
+            throw new Error("Bibliothèque du scanner indisponible.");
+        }
+
+        scannerActif = true;
+
+        video.hidden = false;
+
+        document.getElementById("btnArreterScanner")
+            .hidden = false;
+
+        message.textContent = "Recherche du code-barres...";
+
+        const lecteur = new ZXingBrowser.BrowserMultiFormatReader();
+
+        const controle = await lecteur.decodeFromConstraints({
+
+            video: {
+                facingMode: {
+                    ideal: "environment"
+                }
+            }
+
+        }, video, (resultat, erreur, controles) => {
+
+            if (!resultat || !scannerActif ||
+                generation !== generationScanner) return;
+
+            const isbn = resultat.getText();
+
+            if (!/^(978|979)\d{10}$/.test(isbn)) {
+                return;
+            }
+
+            controles.stop();
+
+            arreterScanner();
+
+            document.getElementById("rechercheLivre")
+                .value = isbn;
+
+            rechercherLivres();
+
+        });
+
+        if (!scannerActif ||
+            generation !== generationScanner) {
+
+            controle.stop();
+
+        } else {
+
+            controleScanner = controle;
+
+        }
+
+    } catch (erreur) {
+
+        if (generation !== generationScanner) return;
+
+        arreterScanner();
+
+        message.textContent =
+            "Impossible d'ouvrir la caméra : " +
+            erreur.message;
+
+    }
+
+}
+
+
+// ARRETER LA CAMERA
+
+function arreterScanner() {
+
+    scannerActif = false;
+    generationScanner++;
+
+    if (controleScanner) {
+
+        controleScanner.stop();
+        controleScanner = null;
+
+    }
+
+    const video = document.getElementById("cameraScanner");
+
+    if (video.srcObject) {
+
+        video.srcObject.getTracks().forEach(
+            piste => piste.stop()
+        );
+
+        video.srcObject = null;
+
+    }
+
+    video.hidden = true;
+
+    document.getElementById("btnArreterScanner")
+        .hidden = true;
+
+}
+
+
+// FERMER LA CAMERA EN CHANGEANT DE PAGE
+
+document.querySelectorAll(".navigation button")
+.forEach(bouton => {
+
+    bouton.addEventListener("click", () => {
+
+        if (bouton.dataset.page !== "scanner") {
+
+            arreterScanner();
+
+        }
+
+    });
+
+});
+
+window.addEventListener("pagehide", arreterScanner);
+
+
+// RECHERCHER DES LIVRES
+
+async function rechercherLivres() {
+
+    const recherche = document
+        .getElementById("rechercheLivre")
+        .value.trim();
+
+    const message = document
+        .getElementById("messageScanner");
+
+    const resultats = document
+        .getElementById("resultatsLivres");
+
+    if (!recherche) {
+
+        message.textContent =
+            "Saisis un titre, un auteur ou un ISBN.";
+
+        return;
+
+    }
+
+    resultats.replaceChildren();
+
+    message.textContent = "Recherche en cours...";
+
+    const isbn = recherche.replace(/[\s-]/g, "");
+
+    const estISBN =
+        /^(?:\d{9}[\dXx]|\d{13})$/.test(isbn);
+
+    const requete = estISBN
+        ? "isbn:" + isbn
+        : recherche;
+
+    let livres = [];
+
+    // GOOGLE BOOKS
+
+    try {
+
+        const adresse =
+            "https://www.googleapis.com/books/v1/volumes?q=" +
+            encodeURIComponent(requete) +
+            "&maxResults=15";
+
+        const reponse = await fetch(adresse);
+
+        if (!reponse.ok) {
+            throw new Error("Google Books indisponible");
+        }
+
+        const donnees = await reponse.json();
+
+        livres = (donnees.items || []).map(element => {
+
+            const info = element.volumeInfo || {};
+
+            const identifiants =
+                info.industryIdentifiers || [];
+
+            const reference =
+                identifiants.find(
+                    i => i.type === "ISBN_13"
+                ) ||
+                identifiants.find(
+                    i => i.type === "ISBN_10"
+                );
+
+            return {
+
+                titre: info.title || "Sans titre",
+
+                auteur:
+                    (info.authors || []).join(", "),
+
+                isbn:
+                    reference?.identifier || null,
+
+                couverture:
+                    info.imageLinks?.thumbnail
+                    ?.replace(/^http:/, "https:") || null,
+
+                resume:
+                    info.description || null,
+
+                categorie:
+                    (info.categories || []).join(", "),
+
+                editeur:
+                    info.publisher || null,
+
+                date_publication:
+                    info.publishedDate || null,
+
+                nombre_pages:
+                    info.pageCount || null,
+
+                langue:
+                    info.language || null
+
+            };
+
+        });
+
+    } catch (erreur) {
+
+        console.warn("Google Books :", erreur);
+
+    }
+
+
+    // OPEN LIBRARY EN SECOURS
+
+    if (!livres.length) {
+
+        try {
+
+            const adresse =
+                "https://openlibrary.org/search.json?" +
+                (estISBN ? "isbn=" : "q=") +
+                encodeURIComponent(estISBN ? isbn : recherche) +
+                "&limit=15";
+
+            const reponse = await fetch(adresse);
+
+            if (!reponse.ok) {
+                throw new Error("Open Library indisponible");
+            }
+
+            const donnees = await reponse.json();
+
+            livres = (donnees.docs || []).map(info => ({
+
+                titre:
+                    info.title || "Sans titre",
+
+                auteur:
+                    (info.author_name || []).join(", "),
+
+                isbn:
+                    estISBN ? isbn :
+                    (info.isbn || []).find(
+                        i => i.length === 13
+                    ) || null,
+
+                couverture:
+                    info.cover_i
+                    ? "https://covers.openlibrary.org/b/id/" +
+                      info.cover_i + "-M.jpg"
+                    : null,
+
+                resume: null,
+
+                categorie:
+                    (info.subject || []).slice(0, 3).join(", "),
+
+                editeur: null,
+
+                date_publication:
+                    info.first_publish_year
+                    ? String(info.first_publish_year)
+                    : null,
+
+                nombre_pages:
+                    info.number_of_pages_median || null,
+
+                langue:
+                    info.language?.[0] || null
+
+            }));
+
+        } catch (erreur) {
+
+            message.textContent =
+                "La recherche est momentanément indisponible.";
+
+            return;
+
+        }
+
+    }
+
+    if (!livres.length) {
+
+        message.textContent = "Aucun livre trouvé.";
+
+        return;
+
+    }
+
+    message.textContent =
+        livres.length + " livre(s) trouvé(s).";
+
+    afficherResultats(livres);
+
+}
+
+
+// AFFICHER LES RESULTATS
+
+function afficherResultats(livres) {
+
+    const conteneur = document
+        .getElementById("resultatsLivres");
+
+    conteneur.replaceChildren();
+
+    livres.forEach(livre => {
+
+        const carte = document.createElement("div");
+
+        carte.className = "carte";
+
+        const presentation = document.createElement("div");
+
+        presentation.className = "livre";
+
+        if (livre.couverture) {
+
+            try {
+
+                const url = new URL(livre.couverture);
+
+                if (url.protocol === "https:") {
+
+                    const image = document.createElement("img");
+
+                    image.src = url.href;
+                    image.alt = "Couverture";
+                    image.referrerPolicy = "no-referrer";
+
+                    presentation.appendChild(image);
+
+                }
+
+            } catch {}
+
+        }
+
+        const texte = document.createElement("div");
+
+        const titre = document.createElement("h3");
+
+        titre.textContent = livre.titre;
+
+        const auteur = document.createElement("p");
+
+        auteur.textContent =
+            livre.auteur || "Auteur inconnu";
+
+        const pages = document.createElement("p");
+
+        pages.textContent = livre.nombre_pages
+            ? livre.nombre_pages + " pages"
+            : "";
+
+        texte.append(titre, auteur, pages);
+
+        presentation.appendChild(texte);
+
+        carte.appendChild(presentation);
+
+        if (livre.resume) {
+
+            const resume = document.createElement("p");
+
+            resume.style.fontSize = "12px";
+
+            resume.textContent =
+                livre.resume.substring(0, 300) + "...";
+
+            carte.appendChild(resume);
+
+        }
+
+        const bouton = document.createElement("button");
+
+        bouton.className = "bouton";
+
+        bouton.textContent = "＋ Ajouter à ma bibliothèque";
+
+        bouton.onclick = () =>
+            ajouterLivre(livre, bouton);
+
+        carte.appendChild(bouton);
+
+        const envie = document.createElement("button");
+
+        envie.className = "bouton bouton-secondaire";
+
+        envie.textContent = "♡ Ajouter à ma liste d'envies";
+
+        envie.onclick = () =>
+            ajouterLivre(livre, envie, "liste_envies");
+
+        carte.appendChild(envie);
+
+        conteneur.appendChild(carte);
+
+    });
+
+}
+
+
+// SAUVEGARDER UN LIVRE DANS SUPABASE
+
+async function ajouterLivre(
+    livre,
+    bouton,
+    statut = "a_lire"
+) {
+
+    if (!utilisateur) return;
+
+    const message = document
+        .getElementById("messageScanner");
+
+    const ancienTexte = bouton.textContent;
+
+    bouton.disabled = true;
+
+    bouton.textContent = "Enregistrement...";
+
+    try {
+
+        const { error } = await db
+            .from("livres")
+            .insert({
+
+                ...livre,
+
+                user_id: utilisateur.id,
+
+                statut: statut,
+
+                page_actuelle: 0,
+
+                favori: false
+
+            });
+
+        if (error) throw error;
+
+        bouton.textContent = "✓ Livre enregistré";
+
+        message.textContent =
+            "Le livre a bien été ajouté.";
+
+        await chargerBibliotheque();
+
+    } catch (erreur) {
+
+        if (erreur.code === "23505") {
+
+            bouton.textContent = "✓ Déjà enregistré";
+
+            message.textContent =
+                "Ce livre est déjà dans ta collection.";
+
+        } else {
+
+            bouton.disabled = false;
+
+            bouton.textContent = ancienTexte;
+
+            message.textContent =
+                "Erreur : " + erreur.message;
+
+        }
+
+    }
+
+}
+
+const statuts = {a_lire:'À lire',en_cours:'En cours',termine:'Terminé',liste_envies:'Liste d’envies',abandonne:'Abandonné'};
+function afficherCollection(){
+ const zone=document.getElementById('listeLivres'); zone.replaceChildren();
+ const q=document.getElementById('filtreTexte').value.toLowerCase().trim(); const f=document.getElementById('filtreStatut').value;
+ const selection=collection.filter(l=>(!f||(f==='favori'?l.favori:l.statut===f))&&[l.titre,l.auteur,l.isbn].some(v=>String(v||'').toLowerCase().includes(q)));
+ if(!selection.length){zone.textContent='Aucun livre dans cette sélection.';return;}
+ for(const l of selection){const t=document.createElement('button');t.className='tuile';t.onclick=()=>editerLivre(l);let img;
+ try{const u=new URL(l.couverture);if(u.protocol==='https:'){img=document.createElement('img');img.src=u.href;img.alt='Couverture';img.loading='lazy';img.referrerPolicy='no-referrer';}}catch{}
+ if(!img){img=document.createElement('div');img.className='sans-couverture';img.textContent='❦';}t.append(img);
+ for(const [tag,txt] of [['h3',l.titre],['p',l.auteur||'Auteur inconnu'],['p',(statuts[l.statut]||'')+(l.favori?' · ♥':'')],['p',l.note!=null?'★ '+l.note+'/5':'']]){const e=document.createElement(tag);e.textContent=txt;t.append(e);}
+ if(l.nombre_pages>0){const p=document.createElement('progress');p.max=l.nombre_pages;p.value=l.statut==='termine'?l.nombre_pages:l.page_actuelle||0;t.append(p);const x=document.createElement('p');x.textContent=Math.round(p.value/p.max*100)+' % · '+p.value+'/'+p.max+' pages';t.append(x);}zone.append(t);}
+}
+function editerLivre(l=null, scanner=false){if(!utilisateur)return;livreEdite=l;compteEdition=utilisateur.id;const f=document.getElementById('formLivre');f.reset();for(const k of ['titre','auteur','isbn','couverture','categorie','resume','statut','nombre_pages','page_actuelle','note'])if(l)f.elements[k].value=l[k]??'';if(!l&&scanner){const v=document.getElementById('rechercheLivre').value.replace(/[\s-]/g,'');if(/^(?:\d{13}|\d{9}[\dXx])$/.test(v))f.elements.isbn.value=v;}f.elements.favori.checked=!!l?.favori;document.getElementById('titreFiche').textContent=l?'Modifier mon livre':'Ajouter un livre';document.getElementById('supprimerFiche').hidden=!l;document.getElementById('erreurFiche').textContent='';document.getElementById('ficheLivre').showModal();}
+document.getElementById('formLivre').addEventListener('submit',async e=>{e.preventDefault();if(utilisateur?.id!==compteEdition)return;const f=e.currentTarget;const v=k=>f.elements[k].value.trim();const d={};for(const k of ['titre','auteur','isbn','couverture','categorie','resume','statut'])d[k]=v(k)||null;d.isbn=d.isbn?.replace(/[\s-]/g,'').toUpperCase()||null;d.nombre_pages=v('nombre_pages')?Number(v('nombre_pages')):null;d.page_actuelle=Number(v('page_actuelle'));d.note=v('note')?Number(v('note')):null;d.favori=f.elements.favori.checked;const msg=document.getElementById('erreurFiche');if(!d.titre){msg.textContent='Le titre est obligatoire.';return;}if(d.couverture&&!d.couverture.startsWith('https://')){msg.textContent='La couverture doit utiliser HTTPS.';return;}if(d.nombre_pages&&d.page_actuelle>d.nombre_pages){msg.textContent='La page actuelle dépasse le nombre de pages.';return;}if(d.statut==='termine'&&d.nombre_pages)d.page_actuelle=d.nombre_pages;const jour=new Date().toLocaleDateString('sv-SE');if(d.statut==='en_cours'||d.statut==='termine')d.date_debut=livreEdite?.date_debut||jour;d.date_fin=d.statut==='termine'?(livreEdite?.date_fin||jour):null;const btn=f.querySelector('[type=submit]');btn.disabled=true;try{const r=livreEdite?await db.from('livres').update(d).eq('id',livreEdite.id).eq('user_id',compteEdition).select('id').single():await db.from('livres').insert({...d,user_id:compteEdition}).select('id').single();if(r.error)throw r.error;document.getElementById('ficheLivre').close();ouvrirPage('bibliotheque');arreterScanner();await chargerBibliotheque();}catch(err){msg.textContent=err.code==='23505'?'Cet ISBN est déjà enregistré.':err.message;}finally{btn.disabled=false;}});
+async function supprimerLivre(){if(!livreEdite||utilisateur?.id!==compteEdition||!confirm('Supprimer ce livre et ses éventuelles notes et sessions associées ?'))return;const b=document.getElementById('supprimerFiche');b.disabled=true;try{const r=await db.from('livres').delete().eq('id',livreEdite.id).eq('user_id',compteEdition).select('id').single();if(r.error)throw r.error;document.getElementById('ficheLivre').close();await chargerBibliotheque();}catch(e){document.getElementById('erreurFiche').textContent=e.message;}finally{b.disabled=false;}}
+
+</script>
+
+</body>
+</html>
