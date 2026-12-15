@@ -546,6 +546,10 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 
         </div>
 
+<form id="formPrenom" class="carte"><h3>Mon prénom</h3><label for="prenomProfil">Prénom</label><input id="prenomProfil" maxlength="60" required autocomplete="given-name"><button class="bouton">Enregistrer mon prénom</button><p id="msgPrenom" class="message" role="status"></p></form>
+<form id="formEmail" class="carte"><h3>Modifier mon adresse e-mail</h3><label for="nouvelEmail">Nouvelle adresse</label><input id="nouvelEmail" type="email" required autocomplete="email"><label for="mdpEmail">Mot de passe actuel</label><input id="mdpEmail" type="password" required autocomplete="current-password"><button class="bouton">Modifier mon adresse</button><p id="msgEmail" class="message" role="status"></p></form>
+<form id="formMdp" class="carte"><h3>Modifier mon mot de passe</h3><label for="ancienMdp">Mot de passe actuel</label><input id="ancienMdp" type="password" required autocomplete="current-password"><label for="nouveauMdp">Nouveau mot de passe (8 caractères minimum)</label><input id="nouveauMdp" type="password" minlength="8" required autocomplete="new-password"><label for="confirmMdp">Confirmer le nouveau mot de passe</label><input id="confirmMdp" type="password" minlength="8" required autocomplete="new-password"><button type="button" class="bouton bouton-secondaire" onclick="basculerMdp()" id="voirMdp">Afficher les mots de passe</button><button class="bouton">Modifier mon mot de passe</button><p id="msgMdp" class="message" role="status"></p></form>
+<div class="carte"><h3>Sécurité</h3><p>Ton espace se verrouille après 5 minutes hors de l’application.</p></div>
     </section>
 
 
@@ -1497,8 +1501,7 @@ function afficherSession(event, session) {
 
     if (utilisateur) {
 
-        document.getElementById("emailProfil")
-            .textContent = utilisateur.email;
+        actualiserCompte(utilisateur);
 
         document.getElementById("password").value = "";
 
@@ -1508,6 +1511,7 @@ function afficherSession(event, session) {
 
     } else {
 
+        nettoyerReglages();
         collection = [];
         livreEdite = null; compteEdition = null;
         document.getElementById("formLivre").reset();
@@ -1541,13 +1545,79 @@ function afficherSession(event, session) {
     }
 
 }
+
+// REGLAGES DU COMPTE
+let modificationCompte = false;
+function actualiserCompte(u) {
+    J('emailProfil').textContent = u.email || '';
+    const prenom = u.user_metadata?.prenom || 'Princesse';
+    J('prenomProfil').value = prenom;
+    J('bonjour').textContent = 'Bonjour, ' + prenom + ' ♡';
+}
+function nettoyerReglages() {
+    for (const id of ['formPrenom','formEmail','formMdp']) J(id).reset();
+    for (const id of ['msgPrenom','msgEmail','msgMdp']) J(id).textContent = '';
+    for (const id of ['mdpEmail','ancienMdp','nouveauMdp','confirmMdp']) J(id).type = 'password';
+    J('voirMdp').textContent = 'Afficher les mots de passe';
+}
+function basculerMdp() {
+    const visible = J('nouveauMdp').type === 'password';
+    for (const id of ['ancienMdp','nouveauMdp','confirmMdp']) J(id).type = visible ? 'text' : 'password';
+    J('voirMdp').textContent = visible ? 'Masquer les mots de passe' : 'Afficher les mots de passe';
+}
+async function verifierMotDePasse(uid, email, password) {
+    // Client isolé : la vérification ne remplace pas la session principale.
+    const verification = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'ldp-verification-temp'}});
+    try {
+        const {data,error} = await verification.auth.signInWithPassword({email,password});
+        if(error || data.user?.id !== uid) throw Error('Mot de passe actuel incorrect ou vérification indisponible.');
+    } finally { await verification.auth.signOut({scope:'local'}).catch(()=>{}); }
+    if(utilisateur?.id !== uid || verrouActif() || document.hidden) throw Error('Reconnecte-toi avant de modifier ton compte.');
+}
+for (const [form,msg] of [['formPrenom','msgPrenom'],['formEmail','msgEmail'],['formMdp','msgMdp']]) {
+    J(form).addEventListener('submit', async e => {
+        e.preventDefault();
+        if(!utilisateur || modificationCompte || verrouActif()) return;
+        const uid=utilisateur.id, email=utilisateur.email;
+        const bouton=J(form).querySelector('button:not([type=button])');
+        const message=J(msg); modificationCompte=true; bouton.disabled=true;
+        message.textContent='Enregistrement…';
+        try {
+            let attributs;
+            if(form==='formPrenom') {
+                const prenom=J('prenomProfil').value.trim();
+                if(!prenom) throw Error('Saisis ton prénom.');
+                attributs={data:{prenom}};
+            } else if(form==='formEmail') {
+                const nouveau=J('nouvelEmail').value.trim();
+                if(nouveau.toLowerCase()===email.toLowerCase()) throw Error('Cette adresse est déjà utilisée pour ton compte.');
+                await verifierMotDePasse(uid,email,J('mdpEmail').value);
+                attributs={email:nouveau};
+            } else {
+                const nouveau=J('nouveauMdp').value;
+                if(nouveau.length<8 || nouveau!==J('confirmMdp').value) throw Error('Les nouveaux mots de passe doivent être identiques et contenir au moins 8 caractères.');
+                await verifierMotDePasse(uid,email,J('ancienMdp').value);
+                attributs={password:nouveau};
+            }
+            if(utilisateur?.id!==uid || verrouActif() || document.hidden) return;
+            const {data,error}=await db.auth.updateUser(attributs, form==='formEmail'?{emailRedirectTo:location.origin+location.pathname}:{});
+            if(error) throw error;
+            if(utilisateur?.id!==uid || verrouActif()) return;
+            utilisateur=data.user; actualiserCompte(utilisateur);
+            if(form!=='formPrenom') J(form).reset();
+            message.textContent=form==='formEmail'?(data.user.email===attributs.email?'Adresse modifiée.':'Demande enregistrée. Vérifie les messages de confirmation sur tes adresses actuelle et nouvelle.'):form==='formMdp'?'Mot de passe modifié. Utilise le nouveau lors de ta prochaine connexion.':'Prénom enregistré.';
+        } catch(err) { if(utilisateur?.id===uid) message.textContent='Modification impossible : '+err.message; }
+        finally { for(const id of ['mdpEmail','ancienMdp','nouveauMdp','confirmMdp']) {J(id).value='';J(id).type='password';} J('voirMdp').textContent='Afficher les mots de passe'; modificationCompte=false; bouton.disabled=false; }
+    });
+}
+
 // Ne jamais afficher une session restaurée dont le délai est expiré.
 db.auth.onAuthStateChange((event, session) => {
     if (connexionExplicite && session) return;
     if (session && (verrouActif() || delaiDepasse(event === 'INITIAL_SESSION'))) {
         masquerPrive(); setTimeout(verrouiller, 0); return;
     }
-    if (session && utilisateur?.id === session.user.id) return;
+    if (session && utilisateur?.id === session.user.id) { utilisateur = session.user; if(event === "USER_UPDATED") actualiserCompte(utilisateur); return; }
     afficherSession(event, session);
     if (session) {
         if (document.hidden) noterAbsence();
