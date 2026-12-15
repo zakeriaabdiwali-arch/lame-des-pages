@@ -551,7 +551,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 <form id="formPrenom" class="carte"><h3>Mon prénom</h3><label for="prenomProfil">Prénom</label><input id="prenomProfil" maxlength="60" required autocomplete="given-name"><button class="bouton">Enregistrer mon prénom</button><p id="msgPrenom" class="message" role="status"></p></form>
 <form id="formEmail" class="carte"><h3>Modifier mon adresse e-mail</h3><label for="nouvelEmail">Nouvelle adresse</label><input id="nouvelEmail" type="email" required autocomplete="email"><label for="mdpEmail">Mot de passe actuel</label><input id="mdpEmail" type="password" required autocomplete="current-password"><button class="bouton">Modifier mon adresse</button><p id="msgEmail" class="message" role="status"></p></form>
 <form id="formMdp" class="carte"><h3>Modifier mon mot de passe</h3><label for="ancienMdp">Mot de passe actuel</label><input id="ancienMdp" type="password" required autocomplete="current-password"><label for="nouveauMdp">Nouveau mot de passe (8 caractères minimum)</label><input id="nouveauMdp" type="password" minlength="8" required autocomplete="new-password"><label for="confirmMdp">Confirmer le nouveau mot de passe</label><input id="confirmMdp" type="password" minlength="8" required autocomplete="new-password"><button type="button" class="bouton bouton-secondaire" onclick="basculerMdp()" id="voirMdp">Afficher les mots de passe</button><button class="bouton">Modifier mon mot de passe</button><p id="msgMdp" class="message" role="status"></p></form>
-<div class="carte"><h3>🔔 Mes notifications</h3><p>Active les notifications sur cet appareil. Sur iPhone, ouvre l’application depuis son icône sur l’écran d’accueil.</p><button class="bouton" id="pushActiver" onclick="gererPush('activer')">Activer les notifications</button><button class="bouton bouton-secondaire" id="pushTest" onclick="gererPush('test')">Envoyer une notification de test</button><button class="bouton bouton-secondaire" id="pushStop" onclick="gererPush('stop')">Désactiver sur cet appareil</button><p id="pushMessage" class="message" role="status"></p><p>Les rappels programmés seront disponibles après leur configuration.</p></div><div class="carte"><h3>Sécurité</h3><p>Ton espace se verrouille après 5 minutes hors de l’application.</p></div>
+<div class="carte"><h3>🔔 Mes notifications</h3><p>Active les notifications sur cet appareil. Sur iPhone, ouvre l’application depuis son icône sur l’écran d’accueil.</p><button class="bouton" id="pushActiver" onclick="gererPush('activer')">Activer les notifications</button><button class="bouton bouton-secondaire" id="pushTest" onclick="gererPush('test')">Envoyer une notification de test</button><button class="bouton bouton-secondaire" id="pushStop" onclick="gererPush('stop')">Désactiver sur cet appareil</button><p id="pushMessage" class="message" role="status"></p></div><form id="formRappels" class="carte"><h3>📖 Mes rappels de lecture</h3><p>Choisis tes moments de lecture. Les rappels sont envoyés aux appareils inscrits, même lorsque l’application est fermée.</p><fieldset id="champsRappels" disabled style="border:0;padding:0"><label><input type="checkbox" id="rappelsActifs" style="width:auto"> Activer les rappels automatiques</label><p>Jours de rappel</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><label><input type="checkbox" name="jourRappel" value="1" style="width:auto;margin:0 5px 0 0;accent-color:var(--or)"> Lundi</label><label><input type="checkbox" name="jourRappel" value="2" style="width:auto;margin:0 5px 0 0;accent-color:var(--or)"> Mardi</label><label><input type="checkbox" name="jourRappel" value="3" style="width:auto;margin:0 5px 0 0;accent-color:var(--or)"> Mercredi</label><label><input type="checkbox" name="jourRappel" value="4" style="width:auto;margin:0 5px 0 0;accent-color:var(--or)"> Jeudi</label><label><input type="checkbox" name="jourRappel" value="5" style="width:auto;margin:0 5px 0 0;accent-color:var(--or)"> Vendredi</label><label><input type="checkbox" name="jourRappel" value="6" style="width:auto;margin:0 5px 0 0;accent-color:var(--or)"> Samedi</label><label><input type="checkbox" name="jourRappel" value="0" style="width:auto;margin:0 5px 0 0;accent-color:var(--or)"> Dimanche</label></div><p><label for="heureRappels">Heure du rappel (heure suisse)</label></p><input type="time" id="heureRappels" required value="20:00"><button class="bouton" type="submit">Enregistrer mes préférences</button></fieldset><p id="msgRappels" class="message" role="status"></p></form><div class="carte"><h3>Sécurité</h3><p>Ton espace se verrouille après 5 minutes hors de l’application.</p></div>
     </section>
 
 
@@ -783,6 +783,7 @@ function ouvrirPage(page) {
 
     window.scrollTo(0, 0);
     if(page === "statistiques") afficherStats();
+    if(page === "profil") chargerRappels();
     if(page === "journal") chargerJournal();
     if(page === "decouvrir") recommander();
 
@@ -1462,6 +1463,7 @@ function delaiDepasse(initial = false) {
 }
 function masquerPrive() {
     J("pushMessage").textContent="";
+    J("formRappels").reset(); J("champsRappels").disabled=true; J("msgRappels").textContent="";
     document.getElementById('application').hidden = true;
     document.getElementById('ficheLivre').close();
     J('ficheObjectif').close();
@@ -1679,6 +1681,36 @@ async function gererPush(action){
  }catch(e){if(utilisateur?.id===uid)msg.textContent='Notifications : '+e.message;}
  finally{pushOccupe=false;for(const id of ['pushActiver','pushTest','pushStop'])J(id).disabled=false;}
 }
+
+
+async function chargerRappels(){
+ if(!utilisateur||verrouActif())return;
+ const uid=utilisateur.id, msg=J('msgRappels'), champs=J('champsRappels');
+ champs.disabled=true; J('formRappels').reset(); msg.textContent='Chargement…';
+ try{
+  const {data,error}=await db.from('profils').select('rappels_lecture_actifs,jours_rappel,heure_rappel').eq('id',uid).single();
+  if(utilisateur?.id!==uid||verrouActif())return;
+  if(error)throw error;
+  J('rappelsActifs').checked=data.rappels_lecture_actifs===true;
+  for(const c of J('formRappels').querySelectorAll('[name=jourRappel]'))c.checked=(data.jours_rappel||[1,3,5]).includes(Number(c.value));
+  J('heureRappels').value=String(data.heure_rappel||'20:00').slice(0,5);
+  champs.disabled=false; msg.textContent='';
+ }catch(e){if(utilisateur?.id===uid&&!verrouActif())msg.textContent='Impossible de charger les préférences : '+e.message;}
+}
+J('formRappels').addEventListener('submit',async e=>{
+ e.preventDefault(); if(!utilisateur||verrouActif())return;
+ const uid=utilisateur.id,msg=J('msgRappels'),champs=J('champsRappels');
+ const actif=J('rappelsActifs').checked, jours=[...e.currentTarget.querySelectorAll('[name=jourRappel]:checked')].map(c=>Number(c.value)), heure=J('heureRappels').value;
+ if(actif&&!jours.length){msg.textContent='Choisis au moins un jour.';return;}
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(heure)){msg.textContent='Choisis une heure valide.';return;}
+ champs.disabled=true; msg.textContent='Enregistrement…';
+ try{
+  const {error}=await db.from('profils').update({rappels_lecture_actifs:actif,jours_rappel:jours,heure_rappel:heure,fuseau_horaire:'Europe/Zurich'}).eq('id',uid).select('id').single();
+  if(error)throw error;
+  if(utilisateur?.id===uid&&!verrouActif())msg.textContent=actif?'Préférences enregistrées. Active aussi les notifications sur ton appareil.':'Rappels automatiques désactivés pour ton compte.';
+ }catch(err){if(utilisateur?.id===uid&&!verrouActif())msg.textContent='Erreur : '+err.message;}
+ finally{if(utilisateur?.id===uid&&!verrouActif())champs.disabled=false;}
+});
 
 // Ne jamais afficher une session restaurée dont le délai est expiré.
 db.auth.onAuthStateChange((event, session) => {
