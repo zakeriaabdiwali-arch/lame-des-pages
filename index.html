@@ -520,19 +520,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 <section id="page-journal" hidden><h2>Mon journal de lecture</h2><p>Les mots qui restent, les idées qui grandissent.</p><form id="formJournal" class="carte"><h3 id="journalTitre">Nouvelle pensée</h3><label>Livre<select id="journalLivre" required></select></label><label>Type<select id="journalType"><option value="note">Note personnelle</option><option value="citation">Citation</option><option value="apprentissage">Apprentissage / réflexion</option></select></label><label>Page (facultatif)<input id="journalPage" type="number" min="1" max="2147483647"></label><textarea id="journalContenu" rows="5" required placeholder="Ce que je retiens de cette lecture…"></textarea><label><input id="journalFavori" type="checkbox" style="width:auto"> Favori</label><button class="bouton" type="submit">Enregistrer</button><button type="button" class="bouton bouton-secondaire" onclick="resetJournal()">Annuler / Nouvelle note</button></form><p id="journalMessage" class="message" role="status"></p><select id="journalFiltre" onchange="afficherJournal()"><option value="">Toutes mes pensées</option><option value="note">Notes</option><option value="citation">Citations</option><option value="apprentissage">Apprentissages</option><option value="favori">Favoris</option></select><div id="journalListe"></div></section>
     <!-- DECOUVRIR -->
 
-    <section id="page-decouvrir" hidden>
-
-        <h2>Découvrir</h2>
-
-        <div class="carte">
-            <h3>Tes prochaines lectures</h3>
-            <p>
-                Tes recommandations personnalisées
-                apparaîtront ici.
-            </p>
-        </div>
-
-    </section>
+<section id="page-decouvrir" hidden><h2>Découvrir</h2><div class="carte"><h3>Ton prochain chapitre</h3><p>Des idées inspirées de tes lectures et de tes goûts.</p><select id="modeDecouverte"><option value="perso">Pour moi</option><option value="psy">Psychologie</option><option value="thriller">Thrillers psychologiques</option><option value="auteur">Mes auteurs préférés</option></select><button class="bouton" onclick="recommander()">Découvrir des livres</button></div><p id="messageDecouverte" class="message"></p><div id="listeDecouverte"></div></section>
 
 
     <!-- PROFIL -->
@@ -780,6 +768,7 @@ function ouvrirPage(page) {
 
     window.scrollTo(0, 0);
     if(page === "journal") chargerJournal();
+    if(page === "decouvrir") recommander();
 
 }
 
@@ -1446,6 +1435,25 @@ function resetJournal(){noteEdition=null;J('formJournal').reset();J('journalTitr
 async function chargerJournal(){if(!utilisateur)return;const uid=utilisateur.id;await chargerBibliotheque();if(utilisateur?.id!==uid)return;const select=J('journalLivre'), old=select.value;select.replaceChildren(new Option('Choisir un livre',''));for(const l of collection)select.add(new Option(l.titre,l.id));select.value=old;const {data,error}=await db.from('journal').select('*').eq('user_id',uid).order('created_at',{ascending:false});if(utilisateur?.id!==uid)return;if(error){J('journalMessage').textContent=error.message;return;}notesJournal=data||[];afficherJournal();}
 function afficherJournal(){const zone=J('journalListe');zone.replaceChildren();const f=J('journalFiltre').value;const rows=notesJournal.filter(n=>!f||(f==='favori'?n.favori:n.type===f));if(!rows.length)zone.textContent='Aucune pensée dans cette sélection.';for(const n of rows){const c=document.createElement('article');c.className='carte';const h=document.createElement('h3');h.textContent=({note:'Note',citation:'Citation',apprentissage:'Apprentissage'})[n.type]+(n.favori?' · ♥':'');const p=document.createElement('p');p.textContent=(collection.find(l=>l.id===n.livre_id)?.titre||'Livre')+(n.page?' · Page '+n.page:'');const t=document.createElement('p');t.style.whiteSpace='pre-wrap';t.textContent=n.contenu;c.append(h,p,t);for(const [label,fn] of [['Modifier',()=>{noteEdition=n.id;J('journalTitre').textContent='Modifier ma pensée';J('journalLivre').value=n.livre_id;J('journalType').value=n.type;J('journalPage').value=n.page??'';J('journalContenu').value=n.contenu;J('journalFavori').checked=!!n.favori;window.scrollTo(0,0);}],['Supprimer',async()=>{if(!utilisateur||!confirm('Supprimer cette pensée ?'))return;const {error}=await db.from('journal').delete().eq('id',n.id).eq('user_id',utilisateur.id);if(error)J('journalMessage').textContent=error.message;else{resetJournal();await chargerJournal();}}]]){const b=document.createElement('button');b.className='bouton bouton-secondaire';b.textContent=label;b.onclick=fn;c.append(b);}zone.append(c);}}
 J('formJournal').addEventListener('submit',async e=>{e.preventDefault();if(!utilisateur)return;const uid=utilisateur.id;const d={livre_id:J('journalLivre').value,type:J('journalType').value,contenu:J('journalContenu').value.trim(),page:J('journalPage').value?Number(J('journalPage').value):null,favori:J('journalFavori').checked};if(!d.contenu||!d.livre_id)return;const b=e.currentTarget.querySelector('[type=submit]');b.disabled=true;try{const r=noteEdition?await db.from('journal').update(d).eq('id',noteEdition).eq('user_id',uid).select('id').single():await db.from('journal').insert({...d,user_id:uid}).select('id').single();if(r.error)throw r.error;if(utilisateur?.id!==uid)return;resetJournal();await chargerJournal();J('journalMessage').textContent='Pensée enregistrée.';}catch(err){J('journalMessage').textContent=err.message;}finally{b.disabled=false;}});
+
+
+let generationDecouverte=0;
+async function recommander(){
+ if(!utilisateur)return; const uid=utilisateur.id, gen=++generationDecouverte;
+ const zone=J('listeDecouverte'), msg=J('messageDecouverte'), mode=J('modeDecouverte').value;
+ zone.replaceChildren();msg.textContent='Recherche de suggestions…';
+ await chargerBibliotheque();if(utilisateur?.id!==uid||gen!==generationDecouverte)return;
+ const sources=collection.filter(l=>l.statut==='termine'||l.favori||Number(l.note)>=4).sort((a,b)=>Number(b.favori)-Number(a.favori)||Number(b.note||0)-Number(a.note||0)||String(b.date_fin||'').localeCompare(String(a.date_fin||'')));
+ const queries=[];const add=(q,r)=>{if(q&&!queries.some(x=>x.q===q))queries.push({q,r});};
+ if(mode==='psy')add('subject:psychologie','Psychologie');
+ else if(mode==='thriller')add('thriller psychologique','Thrillers psychologiques');
+ else {for(const l of sources.slice(0,4)){if(l.auteur)add('inauthor:'+l.auteur.split(',')[0],'Auteur de '+l.titre);if(mode==='perso'&&l.categorie)add('subject:'+l.categorie.split(',')[0],'Dans le genre de '+l.titre);}if(!queries.length){if(mode==='auteur'){msg.textContent='Ajoute un favori ou termine un livre pour retrouver ses auteurs.';return;}add('subject:psychologie','Suggestion de départ');add('thriller psychologique','Suggestion de départ');}}
+ const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+ const seen=new Set(collection.map(l=>norm(l.titre)));const isbnSeen=new Set(collection.map(l=>norm(l.isbn)).filter(Boolean));let results=[],success=0;
+ for(const {q,r} of queries.slice(0,4)){try{const res=await fetch('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(q)+'&langRestrict=fr&maxResults=12');if(!res.ok)throw Error();const data=await res.json();success++;for(const item of data.items||[]){const i=item.volumeInfo||{}, isbn=(i.industryIdentifiers||[]).find(x=>x.type==='ISBN_13')?.identifier||null;if(!i.title||seen.has(norm(i.title))||(isbn&&isbnSeen.has(norm(isbn))))continue;seen.add(norm(i.title));if(isbn)isbnSeen.add(norm(isbn));results.push({raison:r,livre:{titre:i.title,auteur:(i.authors||[]).join(', '),isbn,couverture:i.imageLinks?.thumbnail?.replace(/^http:/,'https:')||null,resume:i.description||null,categorie:(i.categories||[]).join(', '),nombre_pages:i.pageCount||null,langue:i.language||null,editeur:i.publisher||null,date_publication:i.publishedDate||null}});}}catch{}if(utilisateur?.id!==uid||gen!==generationDecouverte)return;}
+ msg.textContent=results.length?'Des suggestions à explorer, selon les informations disponibles.':success?'Aucune nouvelle suggestion. Essaie un autre thème.':'Le catalogue est momentanément indisponible.';
+ for(const {livre:l,raison} of results.slice(0,20)){const c=document.createElement('article');c.className='carte';const row=document.createElement('div');row.className='livre';if(l.couverture?.startsWith('https://')){const img=document.createElement('img');img.src=l.couverture;img.alt='Couverture';img.loading='lazy';img.referrerPolicy='no-referrer';row.append(img);}const text=document.createElement('div');const h=document.createElement('h3');h.textContent=l.titre;const p=document.createElement('p');p.textContent=l.auteur||'Auteur inconnu';text.append(h,p);row.append(text);c.append(row);const why=document.createElement('p');why.textContent=raison;c.append(why);if(l.resume){const p=document.createElement('p');p.textContent=l.resume.slice(0,350);c.append(p);}const btn=document.createElement('button');btn.className='bouton';btn.textContent='♡ Ajouter à ma liste d’envies';btn.onclick=async()=>{if(utilisateur?.id!==uid)return;btn.disabled=true;const {error}=await db.from('livres').insert({...l,user_id:uid,statut:'liste_envies',page_actuelle:0,favori:false});if(error){btn.disabled=false;msg.textContent=error.code==='23505'?'Livre déjà enregistré.':error.message;}else{btn.textContent='✓ Ajouté';await chargerBibliotheque();}};c.append(btn);zone.append(c);}
+}
 
 </script>
 
