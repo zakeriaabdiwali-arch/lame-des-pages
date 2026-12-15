@@ -302,6 +302,7 @@ input:focus {
 }
 
 select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--creme);border:1px solid var(--bordure);border-radius:10px;font:inherit;margin-bottom:12px} .collection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}.tuile{background:var(--carte);border:1px solid var(--bordure);border-radius:14px;padding:12px;color:var(--creme);text-align:left;min-width:0;overflow-wrap:anywhere}.tuile img,.sans-couverture{width:100%;height:190px;object-fit:contain;background:#180f13;border-radius:8px}.sans-couverture{display:grid;place-items:center;font-size:42px;color:var(--or)}.tuile h3{font-size:21px;margin:8px 0}.tuile p{font-size:12px;margin:5px 0}progress{width:100%;accent-color:var(--or)}dialog{width:min(94%,480px);max-height:88dvh;overflow:auto;background:var(--carte);color:var(--creme);border:1px solid var(--or);border-radius:18px;padding:20px}dialog::backdrop{background:#000b}dialog label{display:block;font-size:13px;margin:8px 0}dialog input[type=checkbox]{width:auto;margin:0 8px 0 0}.navigation{z-index:5}
+.avatar-ldp{display:block;width:108px;height:108px;border:2px solid var(--or);border-radius:50%;object-fit:cover;margin:12px auto;background:var(--carte)}.gouts-ldp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.gouts-ldp label{font-size:13px;overflow-wrap:anywhere}.gouts-ldp input{width:auto;margin:0 5px 0 0;accent-color:var(--or)}#citationAccueil{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 
@@ -382,7 +383,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
     <section id="page-statistiques" hidden><button class="bouton" onclick="ouvrirPage('accueil')">← Accueil</button><h2>Mes statistiques</h2><div class="carte"><label for="anneeStats">Période</label><select id="anneeStats" onchange="afficherStats()"></select></div><div id="contenuStats"></div></section>
     <section id="page-accueil">
 
-        <div class="bienvenue">
+        <div class="bienvenue"><img id="avatarAccueil" class="avatar-ldp" alt="Photo de profil" hidden>
 
             <h2 id="bonjour">
                 Bonjour, Princesse ♡
@@ -436,7 +437,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 
         <div class="carte">
 
-            <p class="citation">
+            <p class="citation" id="citationAccueil">
                 « Chaque livre ouvre une fenêtre
                 sur un nouvel univers. »
             </p>
@@ -548,6 +549,8 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 
         </div>
 
+<div class="carte"><h3>Ma photo</h3><img id="avatarProfil" class="avatar-ldp" alt="Ma photo" hidden><label for="fichierAvatar">Choisir une photo</label><input id="fichierAvatar" type="file" accept="image/*"><button class="bouton" id="btnAvatar" onclick="modifierAvatar(false)" disabled>Enregistrer ma photo</button><button class="bouton bouton-secondaire" id="btnSupAvatar" onclick="modifierAvatar(true)" disabled>Supprimer ma photo</button><p id="msgAvatar" class="message" role="status"></p></div>
+<form id="formGouts" class="carte"><h3>Mon univers littéraire</h3><fieldset id="champsGouts" disabled style="border:0;padding:0"><p>Mes genres préférés</p><div class="gouts-ldp"><label><input type="checkbox" name="genreProfil" value="Psychologie">Psychologie</label><label><input type="checkbox" name="genreProfil" value="Thriller psychologique">Thriller psychologique</label><label><input type="checkbox" name="genreProfil" value="Romance">Romance</label><label><input type="checkbox" name="genreProfil" value="Roman">Roman</label><label><input type="checkbox" name="genreProfil" value="Policier">Policier</label><label><input type="checkbox" name="genreProfil" value="Fantasy">Fantasy</label><label><input type="checkbox" name="genreProfil" value="Science-fiction">Science-fiction</label><label><input type="checkbox" name="genreProfil" value="Roman historique">Roman historique</label><label><input type="checkbox" name="genreProfil" value="Développement personnel">Développement personnel</label><label><input type="checkbox" name="genreProfil" value="Biographie">Biographie</label><label><input type="checkbox" name="genreProfil" value="Classique">Classique</label><label><input type="checkbox" name="genreProfil" value="Aventure">Aventure</label><label><input type="checkbox" name="genreProfil" value="Horreur">Horreur</label><label><input type="checkbox" name="genreProfil" value="Philosophie">Philosophie</label><label><input type="checkbox" name="genreProfil" value="Poésie">Poésie</label><label><input type="checkbox" name="genreProfil" value="Autre">Autre</label></div><p><label for="auteurPrefere">Mon auteur préféré</label></p><input id="auteurPrefere" maxlength="120"><label for="citationPerso">Ma citation personnelle</label><textarea id="citationPerso" maxlength="500" rows="4"></textarea><button class="bouton" type="submit">Enregistrer mon univers</button></fieldset><p id="msgGouts" class="message" role="status"></p></form>
 <form id="formPrenom" class="carte"><h3>Mon prénom</h3><label for="prenomProfil">Prénom</label><input id="prenomProfil" maxlength="60" required autocomplete="given-name"><button class="bouton">Enregistrer mon prénom</button><p id="msgPrenom" class="message" role="status"></p></form>
 <form id="formEmail" class="carte"><h3>Modifier mon adresse e-mail</h3><label for="nouvelEmail">Nouvelle adresse</label><input id="nouvelEmail" type="email" required autocomplete="email"><label for="mdpEmail">Mot de passe actuel</label><input id="mdpEmail" type="password" required autocomplete="current-password"><button class="bouton">Modifier mon adresse</button><p id="msgEmail" class="message" role="status"></p></form>
 <form id="formMdp" class="carte"><h3>Modifier mon mot de passe</h3><label for="ancienMdp">Mot de passe actuel</label><input id="ancienMdp" type="password" required autocomplete="current-password"><label for="nouveauMdp">Nouveau mot de passe (8 caractères minimum)</label><input id="nouveauMdp" type="password" minlength="8" required autocomplete="new-password"><label for="confirmMdp">Confirmer le nouveau mot de passe</label><input id="confirmMdp" type="password" minlength="8" required autocomplete="new-password"><button type="button" class="bouton bouton-secondaire" onclick="basculerMdp()" id="voirMdp">Afficher les mots de passe</button><button class="bouton">Modifier mon mot de passe</button><p id="msgMdp" class="message" role="status"></p></form>
@@ -783,7 +786,7 @@ function ouvrirPage(page) {
 
     window.scrollTo(0, 0);
     if(page === "statistiques") afficherStats();
-    if(page === "profil") chargerRappels();
+    if(page === "profil") { chargerRappels(); chargerUnivers(); }
     if(page === "journal") chargerJournal();
     if(page === "decouvrir") recommander();
 
@@ -1502,6 +1505,7 @@ setInterval(() => { if (utilisateur && !document.hidden && !verrouActif()) ecrir
 
 function afficherSession(event, session) {
 
+    if (utilisateur?.id !== session?.user?.id) nettoyerUnivers();
     utilisateur = session?.user || null;
 
     document.getElementById("connexion").hidden =
@@ -1519,6 +1523,7 @@ function afficherSession(event, session) {
         ouvrirPage("accueil");
 
         setTimeout(chargerBibliotheque, 0);
+        setTimeout(chargerUnivers, 0);
 
     } else {
 
@@ -1582,6 +1587,7 @@ function actualiserCompte(u) {
     J('bonjour').textContent = 'Bonjour, ' + prenom + ' ♡';
 }
 function nettoyerReglages() {
+    nettoyerUnivers();
     for (const id of ['formPrenom','formEmail','formMdp']) J(id).reset();
     for (const id of ['msgPrenom','msgEmail','msgMdp']) J(id).textContent = '';
     for (const id of ['mdpEmail','ancienMdp','nouveauMdp','confirmMdp']) J(id).type = 'password';
@@ -1711,6 +1717,30 @@ J('formRappels').addEventListener('submit',async e=>{
  }catch(err){if(utilisateur?.id===uid&&!verrouActif())msg.textContent='Erreur : '+err.message;}
  finally{if(utilisateur?.id===uid&&!verrouActif())champs.disabled=false;}
 });
+
+
+let universGeneration=0, avatarBlob=null, avatarChemin=null, universOccupe=false;
+const citationDefaut='« Chaque livre ouvre une fenêtre sur un nouvel univers. »';
+function afficherAvatar(blob){
+ if(avatarBlob)URL.revokeObjectURL(avatarBlob);avatarBlob=blob?URL.createObjectURL(blob):null;
+ for(const id of ['avatarAccueil','avatarProfil']){const img=J(id);img.hidden=!avatarBlob;if(avatarBlob)img.src=avatarBlob;else img.removeAttribute('src');}
+}
+function nettoyerUnivers(){universGeneration++;avatarChemin=null;afficherAvatar(null);J('formGouts').reset();J('champsGouts').disabled=true;J('fichierAvatar').value='';J('btnAvatar').disabled=true;J('btnSupAvatar').disabled=true;J('msgAvatar').textContent='';J('msgGouts').textContent='';J('citationAccueil').textContent=citationDefaut;}
+function universValide(uid,g){return utilisateur?.id===uid&&!verrouActif()&&g===universGeneration;}
+function cheminAvatarValide(path,uid){return typeof path==='string'&&path===uid+'/profil.jpg';}
+async function chargerUnivers(){
+ if(!utilisateur||verrouActif()||universOccupe)return;
+ const uid=utilisateur.id,g=++universGeneration;J('champsGouts').disabled=true;J('btnAvatar').disabled=true;J('btnSupAvatar').disabled=true;
+ try{const {data,error}=await db.from('profils').select('avatar_url,genres_preferes,auteur_prefere,citation_personnelle').eq('id',uid).single();if(!universValide(uid,g))return;if(error)throw error;
+ for(const c of J('formGouts').querySelectorAll('[name=genreProfil]'))c.checked=(data.genres_preferes||[]).includes(c.value);
+ J('auteurPrefere').value=data.auteur_prefere||'';J('citationPerso').value=data.citation_personnelle||'';J('citationAccueil').textContent=data.citation_personnelle||citationDefaut;
+ avatarChemin=cheminAvatarValide(data.avatar_url,uid)?data.avatar_url:null;afficherAvatar(null);J('champsGouts').disabled=false;J('btnAvatar').disabled=false;J('btnSupAvatar').disabled=!avatarChemin;J('msgGouts').textContent='';
+ if(avatarChemin){const r=await db.storage.from('avatars').download(avatarChemin);if(!universValide(uid,g))return;if(r.error){J('msgAvatar').textContent='Photo indisponible : '+r.error.message;}else afficherAvatar(r.data);}
+ }catch(e){if(universValide(uid,g))J('msgGouts').textContent='Chargement impossible : '+e.message;}
+}
+J('formGouts').addEventListener('submit',async e=>{e.preventDefault();if(!utilisateur||verrouActif()||universOccupe)return;const uid=utilisateur.id,g=++universGeneration;const d={genres_preferes:[...J('formGouts').querySelectorAll('[name=genreProfil]:checked')].map(c=>c.value),auteur_prefere:J('auteurPrefere').value.trim()||null,citation_personnelle:J('citationPerso').value.trim()||null};universOccupe=true;J('champsGouts').disabled=true;try{const {error}=await db.from('profils').update(d).eq('id',uid).select('id').single();if(error)throw error;if(universValide(uid,g)){J('citationAccueil').textContent=d.citation_personnelle||citationDefaut;J('msgGouts').textContent='✓ Ton univers est enregistré.';}}catch(e){if(universValide(uid,g))J('msgGouts').textContent=e.message;}finally{universOccupe=false;if(universValide(uid,g))J('champsGouts').disabled=false;}});
+async function compresserAvatar(file){if(!file||file.size>25*1024*1024)throw Error('Choisis une image de moins de 25 Mo.');const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const n=Math.min(img.naturalWidth,img.naturalHeight);if(!n)throw Error('Image invalide.');const c=document.createElement('canvas');c.width=c.height=Math.min(640,n);const ctx=c.getContext('2d');ctx.fillStyle='#211418';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,(img.naturalWidth-n)/2,(img.naturalHeight-n)/2,n,n,0,0,c.width,c.height);return await new Promise((resolve,reject)=>c.toBlob(b=>b&&b.size<5242880?resolve(b):reject(Error('Compression impossible.')),'image/jpeg',0.85));}finally{URL.revokeObjectURL(url);}}
+async function modifierAvatar(supprimer){if(!utilisateur||verrouActif()||universOccupe)return;if(supprimer&&!confirm('Supprimer ta photo de profil ?'))return;const uid=utilisateur.id,g=++universGeneration,path=uid+'/profil.jpg',file=J('fichierAvatar').files[0];universOccupe=true;J('btnAvatar').disabled=true;J('btnSupAvatar').disabled=true;J('champsGouts').disabled=true;J('msgAvatar').textContent='Enregistrement…';try{if(supprimer){const r=await db.storage.from('avatars').remove([path]);if(r.error)throw r.error;}else{let blob;try{blob=await compresserAvatar(file);}catch(e){throw Error('Image non compatible ou trop grande. Essaie une photo JPEG ou PNG.');}if(!universValide(uid,g))return;const r=await db.storage.from('avatars').upload(path,blob,{upsert:true,contentType:'image/jpeg',cacheControl:'0'});if(r.error)throw r.error;}if(!universValide(uid,g))return;const {error}=await db.from('profils').update({avatar_url:supprimer?null:path}).eq('id',uid).select('id').single();if(error)throw error;if(universValide(uid,g)){J('fichierAvatar').value='';J('msgAvatar').textContent=supprimer?'Photo supprimée.':'✓ Photo enregistrée.';}}catch(e){if(universValide(uid,g))J('msgAvatar').textContent='Erreur : '+e.message;}finally{universOccupe=false;if(utilisateur&&!verrouActif())await chargerUnivers();}}
 
 // Ne jamais afficher une session restaurée dont le délai est expiré.
 db.auth.onAuthStateChange((event, session) => {
