@@ -422,6 +422,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 
         </div>
 
+<div class="carte" id="blocObjectifs"><h3>🎯 Mes objectifs</h3><p>Chaque page tournée est une victoire.</p><button class="bouton" onclick="editerObjectif()">＋ Nouvel objectif</button><p id="msgObjectifs" class="message" role="status"></p><div id="listeObjectifs"></div></div>
         <div class="carte">
 
             <h3>Ma lecture du moment</h3>
@@ -607,6 +608,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 <label>Titre<input name="titre" required></label><label>Auteur<input name="auteur"></label><label>ISBN<input name="isbn"></label><label>Couverture (adresse HTTPS)<input name="couverture" type="url"></label><label>Catégorie<input name="categorie"></label><label>Résumé<textarea name="resume" rows="4"></textarea></label><label>Statut<select name="statut"><option value="a_lire">À lire</option><option value="en_cours">En cours</option><option value="termine">Terminé</option><option value="liste_envies">Liste d’envies</option><option value="abandonne">Abandonné</option></select></label><label>Nombre de pages<input name="nombre_pages" type="number" min="1" max="2147483647"></label><label>Page actuelle<input name="page_actuelle" type="number" min="0" max="2147483647" value="0" required></label><label>Note<select name="note"><option value="">Non évalué</option><option value="1">★</option><option value="2">★★</option><option value="3">★★★</option><option value="4">★★★★</option><option value="5">★★★★★</option></select></label><label><input name="favori" type="checkbox">Favori</label><p id="erreurFiche" class="message" role="status"></p><button class="bouton" type="submit">Enregistrer</button><button id="supprimerFiche" class="bouton bouton-secondaire" type="button" onclick="supprimerLivre()">Supprimer le livre</button><button class="bouton bouton-secondaire" type="button" onclick="document.getElementById('ficheLivre').close()">Fermer</button></form></dialog>
 
 
+<dialog id="ficheObjectif"><form id="formObjectif"><h2>Mon objectif</h2><label>Titre<input name="titre" required maxlength="100"></label><label>Type<select name="type"><option value="livres">Livres terminés</option><option value="pages">Pages des livres terminés</option></select></label><label>Quantité<input name="objectif" type="number" min="1" max="10000000" required></label><label>Catégorie (facultatif)<input name="categorie" placeholder="Psychologie, thriller…"></label><label>Période<select id="periodeObjectif" onchange="datesObjectif(this.value)"><option value="annee">Année en cours</option><option value="mois">Mois en cours</option><option value="perso">Personnalisée</option></select></label><label>Début<input name="date_debut" type="date" required></label><label>Fin<input name="date_fin" type="date" required></label><p id="erreurObjectif" class="message"></p><button class="bouton" type="submit">Enregistrer</button><button class="bouton bouton-secondaire" type="button" onclick="J('ficheObjectif').close()">Annuler</button></form></dialog>
 <script>
 
 // CONFIGURATION SUPABASE
@@ -836,6 +838,7 @@ async function chargerBibliotheque() {
 
     collection = livres;
     afficherCollection();
+    chargerObjectifs();
 
     const lecture = livres.find(
         l => l.statut === "en_cours"
@@ -1456,6 +1459,7 @@ function delaiDepasse(initial = false) {
 function masquerPrive() {
     document.getElementById('application').hidden = true;
     document.getElementById('ficheLivre').close();
+    J('ficheObjectif').close();
 }
 function verrouiller() {
     verrouMemoire = true; ecrireLocal(CLE_VERROU, '1');
@@ -1512,6 +1516,7 @@ function afficherSession(event, session) {
     } else {
 
         nettoyerReglages();
+        nettoyerObjectifs();
         collection = [];
         livreEdite = null; compteEdition = null;
         document.getElementById("formLivre").reset();
@@ -1545,6 +1550,18 @@ function afficherSession(event, session) {
     }
 
 }
+
+
+// OBJECTIFS DE LECTURE
+let objectifsLecture=[], editionObjectif=null, generationObjectifs=0;
+function nettoyerObjectifs(){generationObjectifs++;objectifsLecture=[];editionObjectif=null;J('listeObjectifs').replaceChildren();J('msgObjectifs').textContent='';J('formObjectif').reset();J('ficheObjectif').close();}
+function jourObjectif(d){return d.toLocaleDateString('sv-SE');}
+function datesObjectif(mode){if(mode==='perso')return;const d=new Date(), y=d.getFullYear(), m=d.getMonth();const f=J('formObjectif').elements;f.date_debut.value=jourObjectif(new Date(y,mode==='mois'?m:0,1));f.date_fin.value=jourObjectif(new Date(y,mode==='mois'?m+1:12,0));}
+function editerObjectif(o=null){if(!utilisateur)return;editionObjectif=o?.id||null;const f=J('formObjectif');f.reset();datesObjectif('annee');if(o){J('periodeObjectif').value='perso';for(const k of ['titre','type','objectif','categorie','date_debut','date_fin'])f.elements[k].value=o[k]??'';}J('erreurObjectif').textContent='';J('ficheObjectif').showModal();}
+function progressionObjectif(o){const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();return collection.filter(l=>l.statut==='termine'&&l.date_fin&&l.date_fin>=o.date_debut&&l.date_fin<=o.date_fin&&(!o.categorie||norm(l.categorie).includes(norm(o.categorie)))).reduce((n,l)=>n+(o.type==='pages'?Math.max(0,Number(l.nombre_pages)||0):1),0);}
+async function chargerObjectifs(){if(!utilisateur)return;const uid=utilisateur.id,g=++generationObjectifs;const {data,error}=await db.from('objectifs').select('*').eq('user_id',uid).order('date_fin');if(utilisateur?.id!==uid||g!==generationObjectifs)return;if(error){J('msgObjectifs').textContent='Objectifs : '+error.message;return;}objectifsLecture=data||[];J('msgObjectifs').textContent='';afficherObjectifs();for(const o of objectifsLecture){if(utilisateur?.id!==uid||g!==generationObjectifs)return;const p=progressionObjectif(o), t=p>=o.objectif;if(o.progression!==p||o.termine!==t){const {error}=await db.from('objectifs').update({progression:p,termine:t}).eq('id',o.id).eq('user_id',uid);if(error&&utilisateur?.id===uid&&g===generationObjectifs)J('msgObjectifs').textContent='Progression non synchronisée : '+error.message;}}}
+function afficherObjectifs(){const z=J('listeObjectifs');z.replaceChildren();if(!objectifsLecture.length)z.textContent='Aucun objectif pour le moment.';for(const o of objectifsLecture){const p=progressionObjectif(o), atteint=p>=o.objectif, expire=o.date_fin<jourObjectif(new Date());const c=document.createElement('article');c.className='carte';const h=document.createElement('h3');h.textContent=o.titre;const t=document.createElement('p');t.textContent=`${p} / ${o.objectif} ${o.type==='pages'?'pages':'livres'} · ${Math.round(p/o.objectif*100)} %`;const bar=document.createElement('progress');bar.max=o.objectif;bar.value=Math.min(p,o.objectif);const d=document.createElement('p');d.textContent=o.date_debut+' → '+o.date_fin+(o.categorie?' · '+o.categorie:'');const m=document.createElement('p');m.textContent=atteint?'🏆 Félicitations ! Chaque page tournée est une victoire.':expire?'Période terminée · objectif non atteint':'Encore '+Math.max(0,o.objectif-p)+' à lire';c.append(h,t,bar,d,m);for(const [label,action] of [['Modifier',()=>editerObjectif(o)],['Supprimer',async()=>{if(!utilisateur||!confirm('Supprimer cet objectif ?'))return;const uid=utilisateur.id;const {error}=await db.from('objectifs').delete().eq('id',o.id).eq('user_id',uid);if(utilisateur?.id!==uid)return;if(error)J('msgObjectifs').textContent=error.message;else chargerObjectifs();}]]){const b=document.createElement('button');b.className='bouton bouton-secondaire';b.textContent=label;b.onclick=action;c.append(b);}z.append(c);}}
+J('formObjectif').addEventListener('submit',async e=>{e.preventDefault();if(!utilisateur)return;const uid=utilisateur.id,id=editionObjectif,f=e.currentTarget.elements;const d={titre:f.titre.value.trim(),type:f.type.value,objectif:Number(f.objectif.value),categorie:f.categorie.value.trim()||null,date_debut:f.date_debut.value,date_fin:f.date_fin.value};if(!d.titre||d.date_fin<d.date_debut||!Number.isInteger(d.objectif)||d.objectif<1){J('erreurObjectif').textContent='Vérifie le titre, les dates et la quantité.';return;}d.progression=progressionObjectif(d);d.termine=d.progression>=d.objectif;const b=e.currentTarget.querySelector('[type=submit]');b.disabled=true;try{const r=id?await db.from('objectifs').update(d).eq('id',id).eq('user_id',uid).select('id').single():await db.from('objectifs').insert({...d,user_id:uid}).select('id').single();if(r.error)throw r.error;if(utilisateur?.id!==uid)return;J('ficheObjectif').close();await chargerObjectifs();}catch(err){if(utilisateur?.id===uid)J('erreurObjectif').textContent=err.message;}finally{b.disabled=false;}});
 
 // REGLAGES DU COMPTE
 let modificationCompte = false;
