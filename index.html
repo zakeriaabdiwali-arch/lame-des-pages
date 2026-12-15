@@ -303,6 +303,11 @@ input:focus {
 
 select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--creme);border:1px solid var(--bordure);border-radius:10px;font:inherit;margin-bottom:12px} .collection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}.tuile{background:var(--carte);border:1px solid var(--bordure);border-radius:14px;padding:12px;color:var(--creme);text-align:left;min-width:0;overflow-wrap:anywhere}.tuile img,.sans-couverture{width:100%;height:190px;object-fit:contain;background:#180f13;border-radius:8px}.sans-couverture{display:grid;place-items:center;font-size:42px;color:var(--or)}.tuile h3{font-size:21px;margin:8px 0}.tuile p{font-size:12px;margin:5px 0}progress{width:100%;accent-color:var(--or)}dialog{width:min(94%,480px);max-height:88dvh;overflow:auto;background:var(--carte);color:var(--creme);border:1px solid var(--or);border-radius:18px;padding:20px}dialog::backdrop{background:#000b}dialog label{display:block;font-size:13px;margin:8px 0}dialog input[type=checkbox]{width:auto;margin:0 8px 0 0}.navigation{z-index:5}
 .avatar-ldp{display:block;width:108px;height:108px;border:2px solid var(--or);border-radius:50%;object-fit:cover;margin:12px auto;background:var(--carte)}.gouts-ldp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.gouts-ldp label{font-size:13px;overflow-wrap:anywhere}.gouts-ldp input{width:auto;margin:0 5px 0 0;accent-color:var(--or)}#citationAccueil{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Correction du champ horaire sur Safari iOS */
+#champsRappels { min-inline-size: 0; width: 100%; max-width: 100%; margin: 0; }
+#heureRappels { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; margin: 0 0 14px; padding: 17px 12px; -webkit-appearance: none; appearance: none; }
+#heureRappels::-webkit-date-and-time-value { text-align: center; min-width: 0; }
 </style>
 </head>
 
