@@ -551,7 +551,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
 <form id="formPrenom" class="carte"><h3>Mon prénom</h3><label for="prenomProfil">Prénom</label><input id="prenomProfil" maxlength="60" required autocomplete="given-name"><button class="bouton">Enregistrer mon prénom</button><p id="msgPrenom" class="message" role="status"></p></form>
 <form id="formEmail" class="carte"><h3>Modifier mon adresse e-mail</h3><label for="nouvelEmail">Nouvelle adresse</label><input id="nouvelEmail" type="email" required autocomplete="email"><label for="mdpEmail">Mot de passe actuel</label><input id="mdpEmail" type="password" required autocomplete="current-password"><button class="bouton">Modifier mon adresse</button><p id="msgEmail" class="message" role="status"></p></form>
 <form id="formMdp" class="carte"><h3>Modifier mon mot de passe</h3><label for="ancienMdp">Mot de passe actuel</label><input id="ancienMdp" type="password" required autocomplete="current-password"><label for="nouveauMdp">Nouveau mot de passe (8 caractères minimum)</label><input id="nouveauMdp" type="password" minlength="8" required autocomplete="new-password"><label for="confirmMdp">Confirmer le nouveau mot de passe</label><input id="confirmMdp" type="password" minlength="8" required autocomplete="new-password"><button type="button" class="bouton bouton-secondaire" onclick="basculerMdp()" id="voirMdp">Afficher les mots de passe</button><button class="bouton">Modifier mon mot de passe</button><p id="msgMdp" class="message" role="status"></p></form>
-<div class="carte"><h3>Sécurité</h3><p>Ton espace se verrouille après 5 minutes hors de l’application.</p></div>
+<div class="carte"><h3>🔔 Mes notifications</h3><p>Active les notifications sur cet appareil. Sur iPhone, ouvre l’application depuis son icône sur l’écran d’accueil.</p><button class="bouton" id="pushActiver" onclick="gererPush('activer')">Activer les notifications</button><button class="bouton bouton-secondaire" id="pushTest" onclick="gererPush('test')">Envoyer une notification de test</button><button class="bouton bouton-secondaire" id="pushStop" onclick="gererPush('stop')">Désactiver sur cet appareil</button><p id="pushMessage" class="message" role="status"></p><p>Les rappels programmés seront disponibles après leur configuration.</p></div><div class="carte"><h3>Sécurité</h3><p>Ton espace se verrouille après 5 minutes hors de l’application.</p></div>
     </section>
 
 
@@ -1461,6 +1461,7 @@ function delaiDepasse(initial = false) {
     return !!debut && (Date.now() - debut >= DELAI_VERROU || Date.now() < debut);
 }
 function masquerPrive() {
+    J("pushMessage").textContent="";
     document.getElementById('application').hidden = true;
     document.getElementById('ficheLivre').close();
     J('ficheObjectif').close();
@@ -1633,6 +1634,50 @@ for (const [form,msg] of [['formPrenom','msgPrenom'],['formEmail','msgEmail'],['
         } catch(err) { if(utilisateur?.id===uid) message.textContent='Modification impossible : '+err.message; }
         finally { for(const id of ['mdpEmail','ancienMdp','nouveauMdp','confirmMdp']) {J(id).value='';J(id).type='password';} J('voirMdp').textContent='Afficher les mots de passe'; modificationCompte=false; bouton.disabled=false; }
     });
+}
+
+
+// Notifications Web Push — abonnement par appareil
+const VAPID_PUBLIC = 'BDhK4jMTlyiEVgc2oy5G_zY_r3Wbvn1Z6Tvh7RguC6RBM-KagVRQZdc3NVT5-4zVzXlT34_yhXrW3wtdPVd42FM';
+const PUSH_OWNER = 'adp-push-owner';
+let pushOccupe = false;
+let pushRegistration = null;
+function clePush(){const b=VAPID_PUBLIC.replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(b+'='.repeat((4-b.length%4)%4)),c=>c.charCodeAt(0));}
+if ('serviceWorker' in navigator) {
+  pushRegistration = navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(e=>{console.warn('Service Worker',e);return null;});
+}
+async function gererPush(action){
+ if(pushOccupe||!utilisateur||verrouActif())return;
+ const uid=utilisateur.id, msg=J('pushMessage');
+ const verifier=()=>{if(utilisateur?.id!==uid||verrouActif())throw Error('Reconnecte-toi avant de continuer.');};
+ pushOccupe=true; for(const id of ['pushActiver','pushTest','pushStop'])J(id).disabled=true;
+ msg.textContent='';
+ try{
+  if(!('Notification' in window)||!('PushManager' in window)||!pushRegistration)throw Error('Notifications indisponibles. Sur iPhone, installe puis ouvre l’application depuis l’écran d’accueil (iOS 16.4 minimum).');
+  if(action==='activer' && Notification.permission!=='granted'){
+   const permission=await Notification.requestPermission();
+   if(permission!=='granted')throw Error('Autorisation non accordée. Vérifie les réglages de ton appareil.');
+  }
+  const reg=await pushRegistration;if(!reg)throw Error('Service Worker indisponible. Actualise la page.');
+  if(!reg.active)throw Error('Installation en cours. Actualise la page puis réessaie.');
+  verifier(); let sub=await reg.pushManager.getSubscription();
+  if(action==='stop'){
+   if(sub){const endpoint=sub.endpoint;await sub.unsubscribe();verifier();const {error}=await db.from('push_subscriptions').delete().eq('user_id',uid).eq('endpoint',endpoint);if(error)throw error;}
+   localStorage.removeItem(PUSH_OWNER);msg.textContent='Notifications désactivées sur cet appareil.';return;
+  }
+  if(action==='activer'){
+   if(sub && localStorage.getItem(PUSH_OWNER)!==uid){await sub.unsubscribe();sub=null;}
+   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:clePush()});
+   verifier();const json=sub.toJSON();
+   const {error}=await db.from('push_subscriptions').upsert({user_id:uid,endpoint:sub.endpoint,p256dh:json.keys.p256dh,auth:json.keys.auth},{onConflict:'endpoint'});
+   if(error)throw error;localStorage.setItem(PUSH_OWNER,uid);msg.textContent='Notifications activées sur cet appareil.';return;
+  }
+  if(!sub||localStorage.getItem(PUSH_OWNER)!==uid)throw Error('Active d’abord les notifications sur cet appareil.');
+  const {data,error}=await db.functions.invoke('envoyer-notification',{body:{}});
+  if(error)throw error;verifier();
+  msg.textContent=data?.success?'Notification envoyée : '+data.envoyees+' appareil(s).':(data?.message||'Aucune notification envoyée.');
+ }catch(e){if(utilisateur?.id===uid)msg.textContent='Notifications : '+e.message;}
+ finally{pushOccupe=false;for(const id of ['pushActiver','pushTest','pushStop'])J(id).disabled=false;}
 }
 
 // Ne jamais afficher une session restaurée dont le délai est expiré.
