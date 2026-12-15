@@ -517,6 +517,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
     
 
 
+<section id="page-journal" hidden><h2>Mon journal de lecture</h2><p>Les mots qui restent, les idées qui grandissent.</p><form id="formJournal" class="carte"><h3 id="journalTitre">Nouvelle pensée</h3><label>Livre<select id="journalLivre" required></select></label><label>Type<select id="journalType"><option value="note">Note personnelle</option><option value="citation">Citation</option><option value="apprentissage">Apprentissage / réflexion</option></select></label><label>Page (facultatif)<input id="journalPage" type="number" min="1" max="2147483647"></label><textarea id="journalContenu" rows="5" required placeholder="Ce que je retiens de cette lecture…"></textarea><label><input id="journalFavori" type="checkbox" style="width:auto"> Favori</label><button class="bouton" type="submit">Enregistrer</button><button type="button" class="bouton bouton-secondaire" onclick="resetJournal()">Annuler / Nouvelle note</button></form><p id="journalMessage" class="message" role="status"></p><select id="journalFiltre" onchange="afficherJournal()"><option value="">Toutes mes pensées</option><option value="note">Notes</option><option value="citation">Citations</option><option value="apprentissage">Apprentissages</option><option value="favori">Favoris</option></select><div id="journalListe"></div></section>
     <!-- DECOUVRIR -->
 
     <section id="page-decouvrir" hidden>
@@ -596,6 +597,7 @@ select,textarea {width:100%;padding:12px;background:var(--carte);color:var(--cre
             Découvrir
         </button>
 
+        <button data-page="journal" onclick="ouvrirPage('journal')"><span>✎</span>Journal</button>
         <button
             data-page="profil"
             onclick="ouvrirPage('profil')"
@@ -777,6 +779,7 @@ function ouvrirPage(page) {
     });
 
     window.scrollTo(0, 0);
+    if(page === "journal") chargerJournal();
 
 }
 
@@ -871,6 +874,9 @@ db.auth.onAuthStateChange((event, session) => {
     } else {
 
         collection = [];
+        notesJournal = [];
+        resetJournal();
+        document.getElementById("journalListe").replaceChildren();
         document.getElementById("ficheLivre").close();
         arreterScanner();
         document.getElementById("emailProfil")
@@ -1432,6 +1438,14 @@ function afficherCollection(){
 function editerLivre(l=null, scanner=false){if(!utilisateur)return;livreEdite=l;compteEdition=utilisateur.id;const f=document.getElementById('formLivre');f.reset();for(const k of ['titre','auteur','isbn','couverture','categorie','resume','statut','nombre_pages','page_actuelle','note'])if(l)f.elements[k].value=l[k]??'';if(!l&&scanner){const v=document.getElementById('rechercheLivre').value.replace(/[\s-]/g,'');if(/^(?:\d{13}|\d{9}[\dXx])$/.test(v))f.elements.isbn.value=v;}f.elements.favori.checked=!!l?.favori;document.getElementById('titreFiche').textContent=l?'Modifier mon livre':'Ajouter un livre';document.getElementById('supprimerFiche').hidden=!l;document.getElementById('erreurFiche').textContent='';document.getElementById('ficheLivre').showModal();}
 document.getElementById('formLivre').addEventListener('submit',async e=>{e.preventDefault();if(utilisateur?.id!==compteEdition)return;const f=e.currentTarget;const v=k=>f.elements[k].value.trim();const d={};for(const k of ['titre','auteur','isbn','couverture','categorie','resume','statut'])d[k]=v(k)||null;d.isbn=d.isbn?.replace(/[\s-]/g,'').toUpperCase()||null;d.nombre_pages=v('nombre_pages')?Number(v('nombre_pages')):null;d.page_actuelle=Number(v('page_actuelle'));d.note=v('note')?Number(v('note')):null;d.favori=f.elements.favori.checked;const msg=document.getElementById('erreurFiche');if(!d.titre){msg.textContent='Le titre est obligatoire.';return;}if(d.couverture&&!d.couverture.startsWith('https://')){msg.textContent='La couverture doit utiliser HTTPS.';return;}if(d.nombre_pages&&d.page_actuelle>d.nombre_pages){msg.textContent='La page actuelle dépasse le nombre de pages.';return;}if(d.statut==='termine'&&d.nombre_pages)d.page_actuelle=d.nombre_pages;const jour=new Date().toLocaleDateString('sv-SE');if(d.statut==='en_cours'||d.statut==='termine')d.date_debut=livreEdite?.date_debut||jour;d.date_fin=d.statut==='termine'?(livreEdite?.date_fin||jour):null;const btn=f.querySelector('[type=submit]');btn.disabled=true;try{const r=livreEdite?await db.from('livres').update(d).eq('id',livreEdite.id).eq('user_id',compteEdition).select('id').single():await db.from('livres').insert({...d,user_id:compteEdition}).select('id').single();if(r.error)throw r.error;document.getElementById('ficheLivre').close();ouvrirPage('bibliotheque');arreterScanner();await chargerBibliotheque();}catch(err){msg.textContent=err.code==='23505'?'Cet ISBN est déjà enregistré.':err.message;}finally{btn.disabled=false;}});
 async function supprimerLivre(){if(!livreEdite||utilisateur?.id!==compteEdition||!confirm('Supprimer ce livre et ses éventuelles notes et sessions associées ?'))return;const b=document.getElementById('supprimerFiche');b.disabled=true;try{const r=await db.from('livres').delete().eq('id',livreEdite.id).eq('user_id',compteEdition).select('id').single();if(r.error)throw r.error;document.getElementById('ficheLivre').close();await chargerBibliotheque();}catch(e){document.getElementById('erreurFiche').textContent=e.message;}finally{b.disabled=false;}}
+
+
+let notesJournal = [], noteEdition = null;
+const J = id => document.getElementById(id);
+function resetJournal(){noteEdition=null;J('formJournal').reset();J('journalTitre').textContent='Nouvelle pensée';J('journalMessage').textContent='';}
+async function chargerJournal(){if(!utilisateur)return;const uid=utilisateur.id;await chargerBibliotheque();if(utilisateur?.id!==uid)return;const select=J('journalLivre'), old=select.value;select.replaceChildren(new Option('Choisir un livre',''));for(const l of collection)select.add(new Option(l.titre,l.id));select.value=old;const {data,error}=await db.from('journal').select('*').eq('user_id',uid).order('created_at',{ascending:false});if(utilisateur?.id!==uid)return;if(error){J('journalMessage').textContent=error.message;return;}notesJournal=data||[];afficherJournal();}
+function afficherJournal(){const zone=J('journalListe');zone.replaceChildren();const f=J('journalFiltre').value;const rows=notesJournal.filter(n=>!f||(f==='favori'?n.favori:n.type===f));if(!rows.length)zone.textContent='Aucune pensée dans cette sélection.';for(const n of rows){const c=document.createElement('article');c.className='carte';const h=document.createElement('h3');h.textContent=({note:'Note',citation:'Citation',apprentissage:'Apprentissage'})[n.type]+(n.favori?' · ♥':'');const p=document.createElement('p');p.textContent=(collection.find(l=>l.id===n.livre_id)?.titre||'Livre')+(n.page?' · Page '+n.page:'');const t=document.createElement('p');t.style.whiteSpace='pre-wrap';t.textContent=n.contenu;c.append(h,p,t);for(const [label,fn] of [['Modifier',()=>{noteEdition=n.id;J('journalTitre').textContent='Modifier ma pensée';J('journalLivre').value=n.livre_id;J('journalType').value=n.type;J('journalPage').value=n.page??'';J('journalContenu').value=n.contenu;J('journalFavori').checked=!!n.favori;window.scrollTo(0,0);}],['Supprimer',async()=>{if(!utilisateur||!confirm('Supprimer cette pensée ?'))return;const {error}=await db.from('journal').delete().eq('id',n.id).eq('user_id',utilisateur.id);if(error)J('journalMessage').textContent=error.message;else{resetJournal();await chargerJournal();}}]]){const b=document.createElement('button');b.className='bouton bouton-secondaire';b.textContent=label;b.onclick=fn;c.append(b);}zone.append(c);}}
+J('formJournal').addEventListener('submit',async e=>{e.preventDefault();if(!utilisateur)return;const uid=utilisateur.id;const d={livre_id:J('journalLivre').value,type:J('journalType').value,contenu:J('journalContenu').value.trim(),page:J('journalPage').value?Number(J('journalPage').value):null,favori:J('journalFavori').checked};if(!d.contenu||!d.livre_id)return;const b=e.currentTarget.querySelector('[type=submit]');b.disabled=true;try{const r=noteEdition?await db.from('journal').update(d).eq('id',noteEdition).eq('user_id',uid).select('id').single():await db.from('journal').insert({...d,user_id:uid}).select('id').single();if(r.error)throw r.error;if(utilisateur?.id!==uid)return;resetJournal();await chargerJournal();J('journalMessage').textContent='Pensée enregistrée.';}catch(err){J('journalMessage').textContent=err.message;}finally{b.disabled=false;}});
 
 </script>
 
